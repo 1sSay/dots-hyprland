@@ -98,6 +98,37 @@ class BridgeTests(unittest.TestCase):
         events = [json.loads(line) for line in self.output.getvalue().splitlines()]
         self.assertTrue(any(e.get("text") == "test failure" for e in events))
 
+    def test_defaults_and_model_change_on_existing_thread(self):
+        self.start_turn()
+        params = self.sent[-1]["params"]
+        self.assertEqual((params["model"], params["effort"]), ("gpt-6.1-terra", "low"))
+        self.notify("turn/completed", turn={"id": "turn-1", "status": "completed"})
+        self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "next",
+                             "model": "gpt-6.2-sol", "effort": "high"})
+        self.assertEqual(self.sent[-1]["method"], "turn/start")
+        self.assertEqual(self.sent[-1]["params"]["model"], "gpt-6.2-sol")
+        self.assertEqual(self.sent[-1]["params"]["effort"], "high")
+        self.reply({"turn": {"id": "turn-2"}})
+        self.notify("turn/completed", turn={"id": "turn-2", "status": "completed"})
+        key = self.bridge.session["id"]
+        saved = self.archive.load(key)
+        self.assertEqual((saved["model"], saved["effort"]), ("gpt-6.2-sol", "high"))
+        self.bridge.command({"action": "load", "id": key})
+        self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "resumed",
+                             "model": saved["model"], "effort": saved["effort"]})
+        self.assertEqual(self.sent[-1]["params"]["model"], "gpt-6.2-sol")
+        self.reply({"thread": {"id": "thread-1"}})
+        self.assertEqual(self.sent[-1]["params"]["effort"], "high")
+
+    def test_catalog_pagination_and_invalid_effort(self):
+        model = {"model": "gpt-6.1-terra", "supportedReasoningEfforts": [{"reasoningEffort": "low"}]}
+        self.bridge.models_received({"data": [model], "nextCursor": "page-2"})
+        self.assertEqual(self.sent[-1]["params"]["cursor"], "page-2")
+        self.reply({"data": [], "nextCursor": None})
+        with self.assertRaises(ValueError):
+            self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "test", "effort": "high"})
+        self.assertFalse(self.bridge.busy)
+
 
 if __name__ == "__main__":
     unittest.main()

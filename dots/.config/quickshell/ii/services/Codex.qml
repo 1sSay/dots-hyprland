@@ -17,6 +17,13 @@ Singleton {
     property var sessions: []
     property var approval: null
     property bool hasSession: false
+    property string model: "gpt-6.1-terra"
+    property string effort: "low"
+    property var models: []
+    readonly property var currentModel: models.find(entry => entry.model === root.model)
+    readonly property var efforts: currentModel?.supportedReasoningEfforts ?? [{reasoningEffort: "low", description: ""}]
+    readonly property string modelLabel: root.model === "gpt-6.1-terra" ? "Terra 6.1"
+        : (currentModel?.displayName ?? root.model).replace(/^GPT[- ]?/i, "").replace(/-/g, " ")
     property ListModel messages: ListModel {}
 
     function connect() {
@@ -32,8 +39,13 @@ Singleton {
         if (!ready || busy || !text.trim()) return false;
         root.error = "";
         root.status = "";
-        command({action: "send", text: text, cwd: root.cwd});
+        command({action: "send", text: text, cwd: root.cwd, model: root.model, effort: root.effort});
         return true;
+    }
+    function selectModel(value) {
+        root.model = value;
+        if (!root.efforts.some(entry => entry.reasoningEffort === root.effort))
+            root.effort = root.currentModel?.defaultReasoningEffort ?? "low";
     }
     function receive(data) {
         switch (data.event) {
@@ -42,6 +54,7 @@ Singleton {
             root.historyPath = data.historyPath;
             break;
         case "history": root.sessions = data.sessions.filter(session => session.cwd === root.cwd); break;
+        case "models": root.models = data.models; break;
         case "busy": root.busy = data.value; break;
         case "approval": root.approval = data.request; break;
         case "error": root.error = data.text; break;
@@ -51,6 +64,8 @@ Singleton {
             root.hasSession = data.session !== null;
             root.error = "";
             if (data.session) {
+                root.model = data.session.model ?? "gpt-6.1-terra";
+                root.effort = data.session.effort ?? "low";
                 for (const message of data.session.messages) root.messages.append(message);
             }
             break;

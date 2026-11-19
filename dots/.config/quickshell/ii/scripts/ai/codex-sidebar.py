@@ -67,6 +67,7 @@ class Bridge:
         self.pending = {}
         self.approvals = {}
         self.cancel_requested = False
+        self.models = {}
 
     def rpc(self, method, params, callback=None):
         self.sequence += 1
@@ -81,6 +82,15 @@ class Bridge:
         self.ready = True
         emit("ready", historyPath=str(self.archive.directory), home=str(Path.home()))
         self.history()
+        self.rpc("model/list", {"limit": 100}, self.models_received)
+
+    def models_received(self, result):
+        for model in result.get("data", []):
+            self.models[model["model"]] = model
+        if result.get("nextCursor"):
+            self.rpc("model/list", {"limit": 100, "cursor": result["nextCursor"]}, self.models_received)
+        else:
+            emit("models", models=list(self.models.values()))
 
     def history(self):
         emit("history", sessions=self.archive.listing())
@@ -134,6 +144,8 @@ class Bridge:
                 self.snapshot()
             elif action == "load":
                 self.session = self.archive.load(data["id"])
+                self.session.setdefault("model", "gpt-6.1-terra")
+                self.session.setdefault("effort", "low")
                 self.loaded = None
                 self.snapshot()
             else:
@@ -142,6 +154,16 @@ class Bridge:
                 text = data.get("text", "").strip()
                 if not text:
                     return
+                model = data.get("model", "gpt-6.1-terra")
+                effort = data.get("effort", "low")
+                if self.models:
+                    if model not in self.models:
+                        raise ValueError("Model is not in the Codex catalog: " + str(model))
+                    supported = [e["reasoningEffort"] for e in self.models[model]["supportedReasoningEfforts"]]
+                    if effort not in supported:
+                        raise ValueError("This model does not support effort: " + str(effort))
+                elif effort not in ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"):
+                    raise ValueError("Unknown reasoning effort")
                 cwd = Path(data.get("cwd", "")).expanduser()
                 if not cwd.is_absolute() or not cwd.is_dir():
                     raise ValueError("Choose an existing absolute project directory")
@@ -151,9 +173,10 @@ class Bridge:
                 if not self.session:
                     self.session = {"id": str(uuid.uuid4()), "threadId": None,
                                     "cwd": cwd, "title": text[:80], "messages": []}
+                self.session.update(model=model, effort=effort)
                 self.busy = True
                 emit("busy", value=True)
-                params = {"cwd": cwd, "approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write"}
+                params = {"cwd": cwd, "model": model, "approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write"}
                 thread_id = self.session["threadId"]
                 if self.loaded == thread_id and thread_id:
                     self.begin(text)
@@ -175,7 +198,7 @@ class Bridge:
         self.session["messages"].append({"id": str(uuid.uuid4()), "role": "user", "text": text})
         self.save()
         self.snapshot()
-        self.rpc("turn/start", {"threadId": self.loaded,
+        self.rpc("turn/start", {"threadId": self.loaded, "model": self.session["model"], "effort": self.session["effort"],
                  "input": [{"type": "text", "text": text, "text_elements": []}]}, self.turn_started)
 
     def turn_started(self, result):

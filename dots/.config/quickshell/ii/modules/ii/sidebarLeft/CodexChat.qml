@@ -24,6 +24,90 @@ Item {
     }
     property real padding: 4
 
+    component ControlButton: RippleButton {
+        id: control
+        property string label: ""
+        property string materialIcon: ""
+        property string tooltip: ""
+        property bool dropdown: false
+        implicitHeight: 30
+        implicitWidth: controlContent.implicitWidth + 16
+        buttonRadius: Appearance.rounding.small
+        colBackground: Appearance.colors.colLayer2
+        colBackgroundHover: Appearance.colors.colLayer2Hover
+        colBackgroundToggled: Appearance.colors.colSecondaryContainer
+        colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+        contentItem: RowLayout {
+            id: controlContent
+            spacing: 5
+            MaterialSymbol { text: control.materialIcon; iconSize: 18; color: Appearance.m3colors.m3onSurfaceVariant }
+            StyledText {
+                visible: control.label.length > 0
+                text: control.label
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.m3colors.m3onSurface
+            }
+            MaterialSymbol {
+                visible: control.dropdown
+                text: "expand_more"
+                iconSize: 16
+                color: Appearance.m3colors.m3onSurfaceVariant
+            }
+        }
+        StyledToolTip { text: control.tooltip; extraVisibleCondition: control.tooltip.length > 0 }
+    }
+
+    component ChoicePopup: Popup {
+        id: picker
+        property var choices: []
+        property string currentValue: ""
+        signal chosen(string value)
+        width: Math.min(330, root.width - 12)
+        height: Math.min(choicesList.contentHeight + 16, root.height * 0.55)
+        y: -height - 8
+        padding: 8
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            radius: Appearance.rounding.normal
+            color: Appearance.colors.colLayer2Base
+            border.width: 1
+            border.color: Appearance.colors.colSecondaryContainer
+        }
+        contentItem: StyledListView {
+            id: choicesList
+            spacing: 3
+            clip: true
+            model: picker.choices
+            delegate: RippleButton {
+                id: choice
+                required property var modelData
+                width: choicesList.width
+                implicitHeight: 40
+                horizontalPadding: 10
+                buttonRadius: Appearance.rounding.small
+                toggled: modelData.value === picker.currentValue
+                colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                onClicked: { picker.chosen(modelData.value); picker.close(); }
+                contentItem: RowLayout {
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: choice.modelData.label
+                        elide: Text.ElideRight
+                        color: Appearance.m3colors.m3onSurface
+                    }
+                    MaterialSymbol {
+                        visible: choice.toggled
+                        text: "check"
+                        iconSize: 18
+                        color: Appearance.m3colors.m3onSecondaryContainer
+                    }
+                }
+                StyledToolTip { text: choice.modelData.description ?? ""; extraVisibleCondition: text.length > 0 }
+            }
+        }
+    }
+
     function send() {
         if (Codex.send(input.text)) input.clear();
     }
@@ -277,22 +361,52 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 5
                     spacing: 4
-                    ApiCommandButton {
-                        buttonText: Translation.tr("New chat")
+                    ControlButton {
+                        id: modelButton
+                        materialIcon: "api"
+                        label: Codex.modelLabel
+                        dropdown: true
+                        tooltip: Translation.tr("Choose model")
+                        enabled: Codex.ready && !Codex.busy && Codex.models.length > 0
+                        toggled: modelPopup.visible
+                        onClicked: modelPopup.visible ? modelPopup.close() : modelPopup.open()
+                        ChoicePopup {
+                            id: modelPopup
+                            choices: Codex.models.map(entry => ({value: entry.model, label: entry.displayName, description: entry.description}))
+                            currentValue: Codex.model
+                            onChosen: value => Codex.selectModel(value)
+                        }
+                    }
+                    ControlButton {
+                        id: effortButton
+                        materialIcon: "psychology"
+                        label: Codex.effort
+                        dropdown: true
+                        tooltip: Translation.tr("Reasoning effort")
+                        enabled: Codex.ready && !Codex.busy
+                        toggled: effortPopup.visible
+                        onClicked: effortPopup.visible ? effortPopup.close() : effortPopup.open()
+                        ChoicePopup {
+                            id: effortPopup
+                            x: Math.min(0, root.width - effortButton.x - width - 16)
+                            choices: Codex.efforts.map(entry => ({value: entry.reasoningEffort, label: entry.reasoningEffort, description: entry.description}))
+                            currentValue: Codex.effort
+                            onChosen: value => Codex.effort = value
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    ControlButton {
+                        materialIcon: "add_comment"
+                        tooltip: Translation.tr("New chat")
                         enabled: Codex.ready && !Codex.busy
                         onClicked: Codex.command({action: "new"})
                     }
-                    ApiCommandButton {
-                        buttonText: Translation.tr("History")
+                    ControlButton {
+                        materialIcon: "history"
+                        tooltip: Translation.tr("History")
+                        toggled: root.historyOpen
                         enabled: Codex.ready && !Codex.busy
                         onClicked: root.historyOpen = !root.historyOpen
-                    }
-                    Item { Layout.fillWidth: true }
-                    IconToolbarButton {
-                        text: "folder_open"
-                        enabled: Codex.historyPath.length > 0
-                        onClicked: Qt.openUrlExternally("file://" + Codex.historyPath)
-                        StyledToolTip { text: Translation.tr("Open history folder") }
                     }
                     IconToolbarButton {
                         visible: !Codex.connected
