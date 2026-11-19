@@ -64,8 +64,9 @@ class Archive:
 
 
 class Bridge:
-    def __init__(self, archive, send):
+    def __init__(self, archive, send, workspace):
         self.archive, self.send = archive, send
+        self.workspace = workspace.resolve()
         self.session = None
         self.ready = False
         self.busy = False
@@ -88,7 +89,7 @@ class Bridge:
     def initialized(self, result):
         self.send({"method": "initialized"})
         self.ready = True
-        emit("ready", historyPath=str(self.archive.directory), home=str(Path.home()))
+        emit("ready", historyPath=str(self.archive.directory), workspace=str(self.workspace))
         self.history()
         self.rpc("model/list", {"limit": 100}, self.models_received)
 
@@ -177,12 +178,9 @@ class Bridge:
                         raise ValueError("This model does not support effort: " + str(effort))
                 elif effort not in ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"):
                     raise ValueError("Unknown reasoning effort")
-                cwd = Path(data.get("cwd", "")).expanduser()
-                if not cwd.is_absolute() or not cwd.is_dir():
-                    raise ValueError("Choose an existing absolute project directory")
-                cwd = str(cwd.resolve())
+                cwd = str(self.workspace)
                 if self.session and cwd != self.session["cwd"]:
-                    raise ValueError("Start a new chat to change the project directory")
+                    raise ValueError("This chat belongs to a different workspace. Start a new chat.")
                 if not self.session:
                     self.session = {"id": str(uuid.uuid4()), "threadId": None,
                                     "cwd": cwd, "title": text[:80], "messages": []}
@@ -300,7 +298,10 @@ def main():
     bridge = None
     try:
         archive = Archive()
-        workspace = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "illogical-impulse/codex/workspace"
+        data_home = Path(os.environ.get("XDG_DATA_HOME", ""))
+        if not data_home.is_absolute():
+            data_home = Path.home() / ".local/share"
+        workspace = data_home / "illogical-impulse/codex/workspace"
         workspace.mkdir(parents=True, exist_ok=True, mode=0o700)
         process = subprocess.Popen(["codex", "app-server", "--listen", "stdio://"],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -310,7 +311,7 @@ def main():
             process.stdin.write(json.dumps(data) + "\n")
             process.stdin.flush()
 
-        bridge = Bridge(archive, send)
+        bridge = Bridge(archive, send, workspace)
         events = queue.Queue()
         for source, stream in (("ui", sys.stdin), ("codex", process.stdout)):
             threading.Thread(target=reader, args=(source, stream, events), daemon=True).start()

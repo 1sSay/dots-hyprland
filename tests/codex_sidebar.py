@@ -22,8 +22,9 @@ class BridgeTests(unittest.TestCase):
         self.redirect.__enter__()
         self.addCleanup(self.redirect.__exit__, None, None, None)
         self.sent = []
-        self.archive = sidebar.Archive(Path(self.temp.name) / "history")
-        self.bridge = sidebar.Bridge(self.archive, self.sent.append)
+        self.workspace = Path(self.temp.name).resolve()
+        self.archive = sidebar.Archive(self.workspace / "history")
+        self.bridge = sidebar.Bridge(self.archive, self.sent.append, self.workspace)
         self.bridge.start()
         self.reply({})
 
@@ -31,7 +32,7 @@ class BridgeTests(unittest.TestCase):
         self.bridge.receive({"id": self.sent[-1]["id"], "result": result})
 
     def start_turn(self, text="hello"):
-        self.bridge.command({"action": "send", "text": text, "cwd": self.temp.name})
+        self.bridge.command({"action": "send", "text": text})
         self.assertEqual(self.sent[-1]["method"], "thread/start")
         self.assertEqual(self.sent[-1]["params"]["sandbox"], "workspace-write")
         self.reply({"thread": {"id": "thread-1"}})
@@ -52,20 +53,27 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(saved["messages"][-1]["text"], "Hello world")
         self.assertEqual(self.archive.path(key).stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.archive.directory.stat().st_mode & 0o777, 0o700)
-        restarted = sidebar.Bridge(self.archive, self.sent.append)
+        restarted = sidebar.Bridge(self.archive, self.sent.append, self.workspace)
         restarted.ready = True
         restarted.command({"action": "load", "id": key})
-        restarted.command({"action": "send", "cwd": self.temp.name, "text": "continue"})
+        restarted.command({"action": "send", "text": "continue"})
         self.assertEqual(self.sent[-1]["method"], "thread/resume")
         self.assertEqual(self.sent[-1]["params"]["threadId"], "thread-1")
 
+    def test_workspace_is_owned_by_bridge(self):
+        ready = next(json.loads(line) for line in self.output.getvalue().splitlines()
+                     if json.loads(line)["event"] == "ready")
+        self.assertEqual(ready["workspace"], str(self.workspace))
+        self.bridge.command({"action": "send", "text": "hello", "cwd": self.workspace.as_uri()})
+        self.assertEqual(self.sent[-1]["params"]["cwd"], ready["workspace"])
+
     def test_stop_before_thread_and_turn_ready(self):
-        self.bridge.command({"action": "send", "text": "hello", "cwd": self.temp.name})
+        self.bridge.command({"action": "send", "text": "hello"})
         self.bridge.command({"action": "stop"})
         self.reply({"thread": {"id": "thread-1"}})
         self.assertFalse(self.bridge.busy)
         self.assertFalse(any(m.get("method") == "turn/start" for m in self.sent))
-        self.bridge.command({"action": "send", "text": "again", "cwd": self.temp.name})
+        self.bridge.command({"action": "send", "text": "again"})
         self.bridge.command({"action": "stop"})
         self.reply({"turn": {"id": "turn-2"}})
         self.assertEqual(self.sent[-1]["method"], "turn/interrupt")
@@ -86,8 +94,6 @@ class BridgeTests(unittest.TestCase):
 
     def test_validation_and_rpc_failure(self):
         with self.assertRaises(ValueError):
-            self.bridge.command({"action": "send", "cwd": "relative", "text": "hello"})
-        with self.assertRaises(ValueError):
             self.archive.load("../../outside")
         self.start_turn()
         with self.assertRaises(ValueError):
@@ -103,7 +109,7 @@ class BridgeTests(unittest.TestCase):
         params = self.sent[-1]["params"]
         self.assertEqual((params["model"], params["effort"]), ("gpt-6.1-terra", "low"))
         self.notify("turn/completed", turn={"id": "turn-1", "status": "completed"})
-        self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "next",
+        self.bridge.command({"action": "send", "text": "next",
                              "model": "gpt-6.2-sol", "effort": "high"})
         self.assertEqual(self.sent[-1]["method"], "turn/start")
         self.assertEqual(self.sent[-1]["params"]["model"], "gpt-6.2-sol")
@@ -114,7 +120,7 @@ class BridgeTests(unittest.TestCase):
         saved = self.archive.load(key)
         self.assertEqual((saved["model"], saved["effort"]), ("gpt-6.2-sol", "high"))
         self.bridge.command({"action": "load", "id": key})
-        self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "resumed",
+        self.bridge.command({"action": "send", "text": "resumed",
                              "model": saved["model"], "effort": saved["effort"]})
         self.assertEqual(self.sent[-1]["params"]["model"], "gpt-6.2-sol")
         self.reply({"thread": {"id": "thread-1"}})
@@ -126,7 +132,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.sent[-1]["params"]["cursor"], "page-2")
         self.reply({"data": [], "nextCursor": None})
         with self.assertRaises(ValueError):
-            self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "test", "effort": "high"})
+            self.bridge.command({"action": "send", "text": "test", "effort": "high"})
         self.assertFalse(self.bridge.busy)
 
     def test_retired_model_is_hidden_and_old_chat_can_be_resumed(self):
@@ -134,7 +140,7 @@ class BridgeTests(unittest.TestCase):
         self.bridge.models_received({"data": [{"model": retired}]})
         self.assertEqual(self.bridge.models, {})
         session = {"id": str(sidebar.uuid.uuid4()), "threadId": "old-thread",
-                   "cwd": self.temp.name, "title": "old chat", "model": retired,
+                   "cwd": str(self.workspace), "title": "old chat", "model": retired,
                    "effort": "high", "messages": [{"role": "user", "text": "hello", "id": "1"}]}
         self.archive.save(session)
         self.bridge.command({"action": "load", "id": session["id"]})
@@ -142,8 +148,8 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.bridge.session["model"], "gpt-6.1-terra")
         self.assertEqual(self.bridge.session["effort"], "low")
         with self.assertRaisesRegex(ValueError, "not offered"):
-            self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "next", "model": retired})
-        self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "next"})
+            self.bridge.command({"action": "send", "text": "next", "model": retired})
+        self.bridge.command({"action": "send", "text": "next"})
         self.assertEqual(self.sent[-1]["method"], "thread/resume")
         self.assertEqual(self.sent[-1]["params"]["threadId"], "old-thread")
 

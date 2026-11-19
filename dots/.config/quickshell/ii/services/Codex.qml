@@ -1,5 +1,4 @@
 pragma Singleton
-import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -9,8 +8,7 @@ Singleton {
     property bool ready: false
     property bool busy: false
     property bool connected: bridge.running
-    readonly property string cwd: StandardPaths.writableLocation(StandardPaths.GenericDataLocation)
-        + "/illogical-impulse/codex/workspace"
+    property string cwd: ""
     property string historyPath: ""
     property string status: ""
     property string error: ""
@@ -38,7 +36,7 @@ Singleton {
         if (!ready || busy || !text.trim()) return false;
         root.error = "";
         root.status = "";
-        command({action: "send", text: text, cwd: root.cwd, model: root.model, effort: root.effort});
+        command({action: "send", text: text, model: root.model, effort: root.effort});
         return true;
     }
     function selectModel(value) {
@@ -49,8 +47,9 @@ Singleton {
     function receive(data) {
         switch (data.event) {
         case "ready":
-            root.ready = true;
+            root.cwd = data.workspace;
             root.historyPath = data.historyPath;
+            root.ready = true;
             break;
         case "history": root.sessions = data.sessions.filter(session => session.cwd === root.cwd); break;
         case "models": root.models = data.models; break;
