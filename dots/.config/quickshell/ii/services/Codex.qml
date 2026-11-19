@@ -1,4 +1,6 @@
 pragma Singleton
+import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -8,7 +10,7 @@ Singleton {
     property bool ready: false
     property bool busy: false
     property bool connected: bridge.running
-    property string cwd: ""
+    readonly property string cwd: FileUtils.trimFileProtocol(Directories.home)
     property string historyPath: ""
     property string status: ""
     property string error: ""
@@ -38,9 +40,8 @@ Singleton {
         case "ready":
             root.ready = true;
             root.historyPath = data.historyPath;
-            if (!root.cwd) root.cwd = data.home;
             break;
-        case "history": root.sessions = data.sessions; break;
+        case "history": root.sessions = data.sessions.filter(session => session.cwd === root.cwd); break;
         case "busy": root.busy = data.value; break;
         case "approval": root.approval = data.request; break;
         case "error": root.error = data.text; break;
@@ -50,7 +51,6 @@ Singleton {
             root.hasSession = data.session !== null;
             root.error = "";
             if (data.session) {
-                root.cwd = data.session.cwd;
                 for (const message of data.session.messages) root.messages.append(message);
             }
             break;

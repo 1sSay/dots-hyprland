@@ -8,138 +8,175 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    component QuestionField: TextField {
+    property bool historyOpen: false
+    Component.onCompleted: Codex.connect()
+    onActiveFocusChanged: if (activeFocus) input.forceActiveFocus()
+
+    component QuestionField: MaterialTextField {
         required property var modelData
         Layout.fillWidth: true
         placeholderText: modelData.question
         selectByMouse: true
+        background: Rectangle {
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colLayer1
+        }
     }
-    onActiveFocusChanged: if (activeFocus) { Codex.connect(); input.forceActiveFocus(); }
+    property real padding: 4
 
     function send() {
         if (Codex.send(input.text)) input.clear();
     }
+    function approvalDetails() {
+        const params = Codex.approval?.params;
+        if (!params) return "";
+        if (params.questions) return params.questions.map(q => q.question +
+            (q.options?.length ? "\n" + q.options.map(o => o.label + (o.description ? " — " + o.description : "")).join("\n") : "")).join("\n\n");
+        if (params.command) return params.command + (params.cwd ? "\n\n" + params.cwd : "");
+        if (params.networkApprovalContext) return params.networkApprovalContext.host;
+        return params.grantRoot || Translation.tr("Allow the proposed file changes?");
+    }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 10
-        spacing: 8
+        anchors.margins: root.padding
+        spacing: root.padding
 
-        RowLayout {
-            Layout.fillWidth: true
-            StyledText { text: "Codex"; Layout.fillWidth: true }
-            Button {
-                text: Translation.tr("Connect")
-                visible: !Codex.connected
-                onClicked: Codex.connect()
-            }
-            Button {
-                text: Translation.tr("New chat")
-                enabled: Codex.ready && !Codex.busy
-                onClicked: Codex.command({action: "new"})
-            }
-        }
-
-        TextField {
-            id: project
-            Layout.fillWidth: true
-            text: Codex.cwd
-            placeholderText: Translation.tr("Project directory (absolute path)")
-            enabled: !Codex.hasSession && !Codex.busy
-            selectByMouse: true
-            onTextEdited: Codex.cwd = text
-        }
-
-        ComboBox {
-            Layout.fillWidth: true
-            enabled: Codex.ready && !Codex.busy
-            model: [{id: "", title: Translation.tr("Saved chats…")}, ...Codex.sessions]
-            textRole: "title"
-            onActivated: index => {
-                if (index > 0) Codex.command({action: "load", id: model[index].id});
-                currentIndex = 0;
-            }
-        }
-
-        ScrollView {
-            id: scroll
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            contentWidth: availableWidth
 
-            ColumnLayout {
-                width: scroll.availableWidth
-                spacing: 12
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: Codex.messages.count === 0
-                    wrapMode: Text.Wrap
-                    text: Translation.tr("Choose a project directory and send a request. Shift+Enter inserts a new line. Saved chats are stored separately from the shell configuration.")
-                    color: Appearance.colors.colSubtext
-                }
-                Repeater {
-                    model: Codex.messages
-                    delegate: ColumnLayout {
-                        id: message
-                        required property string role
-                        required property string text
-                        Layout.fillWidth: true
+            StyledListView {
+                id: messages
+                anchors.fill: parent
+                spacing: 10
+                topMargin: 50
+                popin: false
+                add: null
+                model: Codex.messages
+                property bool follow: true
+                onMovementEnded: follow = atYEnd
+                onContentHeightChanged: if (follow) Qt.callLater(positionViewAtEnd)
+                delegate: Rectangle {
+                    id: message
+                    required property string role
+                    required property string text
+                    width: messages.width
+                    implicitHeight: body.implicitHeight + 14
+                    radius: Appearance.rounding.normal
+                    color: Appearance.colors.colLayer1
+                    ColumnLayout {
+                        id: body
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 7 }
                         spacing: 3
-                        StyledText {
-                            text: message.role === "user" ? Translation.tr("You") : message.role === "tool" ? Translation.tr("Action") : "Codex"
-                            color: Appearance.colors.colPrimary
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 46
+                            radius: Appearance.rounding.small
+                            color: Appearance.colors.colSecondaryContainer
+                            RowLayout {
+                                anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
+                                spacing: 12
+                                MaterialSymbol {
+                                    text: message.role === "user" ? "person" : message.role === "tool" ? "computer" : "terminal"
+                                    iconSize: Appearance.font.pixelSize.larger
+                                    color: Appearance.m3colors.m3onSecondaryContainer
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: message.role === "user" ? SystemInfo.username : message.role === "tool" ? Translation.tr("Action") : "Codex"
+                                    font.pixelSize: Appearance.font.pixelSize.normal
+                                    color: Appearance.m3colors.m3onSecondaryContainer
+                                }
+                            }
                         }
-                        TextEdit {
+                        StyledTextArea {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
-                            textFormat: TextEdit.PlainText
+                            textFormat: message.role === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
                             text: message.text
                             color: Appearance.colors.colOnLayer1
-                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.family: Appearance.font.family.reading
+                            font.hintingPreference: Font.PreferNoHinting
+                            background: null
+                            onLinkActivated: link => Qt.openUrlExternally(link)
                         }
                     }
                 }
             }
-            // Follow streaming only while the reader is already at the bottom.
-            property bool follow: true
-            Connections {
-                target: scroll.contentItem
-                function onContentYChanged() {
-                    scroll.follow = scroll.contentItem.contentY + scroll.height >= scroll.contentItem.contentHeight - 50;
+            Rectangle {
+                anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 4 }
+                implicitWidth: statusRow.implicitWidth + 20
+                implicitHeight: 38
+                radius: Appearance.rounding.normal - root.padding
+                color: Appearance.colors.colLayer2
+                HoverHandler { id: statusHover }
+                RowLayout {
+                    id: statusRow
+                    anchors.centerIn: parent
+                    spacing: 8
+                    MaterialSymbol { text: "terminal"; iconSize: 18; color: Appearance.colors.colSubtext }
+                    StyledText { text: "Codex"; color: Appearance.colors.colSubtext }
+                    MaterialSymbol { text: "home"; iconSize: 18; color: Appearance.colors.colSubtext }
+                    StyledToolTip { text: Codex.cwd; extraVisibleCondition: statusHover.hovered }
                 }
-                function onContentHeightChanged() {
-                    if (scroll.follow) Qt.callLater(() => {
-                        scroll.contentItem.contentY = Math.max(0, scroll.contentItem.contentHeight - scroll.height);
-                    });
+            }
+            PagePlaceholder {
+                shown: Codex.messages.count === 0
+                icon: "terminal"
+                title: "Codex"
+                description: Translation.tr("How can I help you?\nShift+Enter for a new line")
+                descriptionHorizontalAlignment: Text.AlignHCenter
+            }
+            ScrollToBottomButton { target: messages }
+        }
+
+        StyledComboBox {
+            Layout.fillWidth: true
+            visible: root.historyOpen
+            enabled: Codex.ready && !Codex.busy
+            buttonIcon: "history"
+            model: [{id: "", title: Translation.tr("Saved chats…")}, ...Codex.sessions]
+            textRole: "title"
+            onActivated: index => {
+                if (index > 0) {
+                    Codex.command({action: "load", id: model[index].id});
+                    root.historyOpen = false;
                 }
+                currentIndex = 0;
             }
         }
 
-        Frame {
+        Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 220
+            implicitHeight: Math.min(approvalBody.implicitHeight + 20, 240)
             visible: Codex.approval !== null
-            Layout.maximumHeight: 260
+            radius: Appearance.rounding.normal - root.padding
+            color: Appearance.colors.colLayer2
+            clip: true
             ScrollView {
-                anchors.fill: parent
+                anchors { fill: parent; margins: 10 }
                 contentWidth: availableWidth
                 ColumnLayout {
+                    id: approvalBody
                     width: parent.width
+                    spacing: 8
                     StyledText {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: Codex.approval ? (Codex.approval.params.reason || Translation.tr("Codex needs your response")) : ""
+                        text: Codex.approval?.params?.reason || Translation.tr("Codex needs your response")
                     }
-                    TextArea {
+                    StyledTextArea {
                         Layout.fillWidth: true
                         readOnly: true
                         selectByMouse: true
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
-                        text: Codex.approval ? JSON.stringify(Codex.approval.params, null, 2) : ""
+                        text: root.approvalDetails()
+                        background: null
                     }
                     Repeater {
                         id: questions
@@ -147,8 +184,9 @@ Item {
                         delegate: QuestionField {}
                     }
                     RowLayout {
-                        Button {
-                            text: questions.count > 0 ? Translation.tr("Reply") : Translation.tr("Allow once")
+                        RippleButtonWithIcon {
+                            materialIcon: "check"
+                            mainText: questions.count > 0 ? Translation.tr("Reply") : Translation.tr("Allow once")
                             onClicked: {
                                 const answers = {};
                                 for (let i = 0; i < questions.count; i++) {
@@ -159,8 +197,9 @@ Item {
                                 Codex.command({action: "answer", id: Codex.approval.id, accept: true, answers: answers});
                             }
                         }
-                        Button {
-                            text: Translation.tr("Decline")
+                        RippleButtonWithIcon {
+                            materialIcon: "close"
+                            mainText: Translation.tr("Decline")
                             visible: questions.count === 0
                             onClicked: Codex.command({action: "answer", id: Codex.approval.id, accept: false})
                         }
@@ -170,49 +209,98 @@ Item {
         }
 
         StyledText {
+            id: progress
             Layout.fillWidth: true
-            visible: text.length > 0
-            text: Codex.error || (Codex.busy ? Translation.tr("Codex is working…") : Codex.status)
+            Layout.leftMargin: 10
+            Layout.rightMargin: 10
+            visible: progress.text.length > 0
+            text: Codex.error || (Codex.busy ? Translation.tr("Codex is working…") : "")
             color: Codex.error ? Appearance.colors.colError : Appearance.colors.colSubtext
             wrapMode: Text.Wrap
         }
 
-        ScrollView {
+        Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 90
-            TextArea {
-                id: input
-                placeholderText: Translation.tr("Ask Codex…")
-                wrapMode: TextEdit.Wrap
-                selectByMouse: true
-                enabled: Codex.ready && !Codex.busy
-                Keys.onReturnPressed: event => {
-                    if (!(event.modifiers & Qt.ShiftModifier)) { root.send(); event.accepted = true; }
-                    else event.accepted = false;
+            implicitHeight: composer.implicitHeight + 10
+            radius: Appearance.rounding.normal - root.padding
+            color: Appearance.colors.colLayer2
+            ColumnLayout {
+                id: composer
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 5 }
+                spacing: 5
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(root.height * 0.4, Math.max(45, input.implicitHeight))
+                        clip: true
+                        StyledTextArea {
+                            id: input
+                            padding: 10
+                            placeholderText: Translation.tr("Message Codex…")
+                            color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
+                            wrapMode: TextEdit.Wrap
+                            selectByMouse: true
+                            enabled: Codex.ready && !Codex.busy
+                            background: null
+                            Keys.onReturnPressed: event => {
+                                if (!(event.modifiers & Qt.ShiftModifier)) { root.send(); event.accepted = true; }
+                                else event.accepted = false;
+                            }
+                            Keys.onEnterPressed: event => {
+                                if (!(event.modifiers & Qt.ShiftModifier)) { root.send(); event.accepted = true; }
+                                else event.accepted = false;
+                            }
+                        }
+                    }
+                    RippleButton {
+                        id: sendButton
+                        Layout.alignment: Qt.AlignBottom
+                        implicitWidth: 40
+                        implicitHeight: 40
+                        buttonRadius: Appearance.rounding.small
+                        enabled: Codex.busy || (Codex.ready && input.text.trim().length > 0)
+                        toggled: enabled
+                        onClicked: Codex.busy ? Codex.command({action: "stop"}) : root.send()
+                        contentItem: MaterialSymbol {
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            iconSize: 22
+                            text: Codex.busy ? "stop" : "arrow_upward"
+                            color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
+                        }
+                        StyledToolTip { text: Codex.busy ? Translation.tr("Stop") : Translation.tr("Send") }
+                    }
                 }
-                Keys.onEnterPressed: event => {
-                    if (!(event.modifiers & Qt.ShiftModifier)) { root.send(); event.accepted = true; }
-                    else event.accepted = false;
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 5
+                    spacing: 4
+                    ApiCommandButton {
+                        buttonText: Translation.tr("New chat")
+                        enabled: Codex.ready && !Codex.busy
+                        onClicked: Codex.command({action: "new"})
+                    }
+                    ApiCommandButton {
+                        buttonText: Translation.tr("History")
+                        enabled: Codex.ready && !Codex.busy
+                        onClicked: root.historyOpen = !root.historyOpen
+                    }
+                    Item { Layout.fillWidth: true }
+                    IconToolbarButton {
+                        text: "folder_open"
+                        enabled: Codex.historyPath.length > 0
+                        onClicked: Qt.openUrlExternally("file://" + Codex.historyPath)
+                        StyledToolTip { text: Translation.tr("Open history folder") }
+                    }
+                    IconToolbarButton {
+                        visible: !Codex.connected
+                        text: "refresh"
+                        onClicked: Codex.connect()
+                        StyledToolTip { text: Translation.tr("Reconnect") }
+                    }
                 }
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Button {
-                text: Translation.tr("Send")
-                enabled: Codex.ready && !Codex.busy && input.text.trim().length > 0
-                onClicked: root.send()
-            }
-            Button {
-                text: Translation.tr("Stop")
-                enabled: Codex.busy
-                onClicked: Codex.command({action: "stop"})
-            }
-            Item { Layout.fillWidth: true }
-            Button {
-                text: Translation.tr("History")
-                enabled: Codex.historyPath.length > 0
-                onClicked: Qt.openUrlExternally("file://" + Codex.historyPath)
             }
         }
     }
