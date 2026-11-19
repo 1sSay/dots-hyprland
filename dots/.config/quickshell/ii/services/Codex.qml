@@ -1,6 +1,5 @@
 pragma Singleton
-import qs.modules.common
-import qs.modules.common.functions
+import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -10,7 +9,8 @@ Singleton {
     property bool ready: false
     property bool busy: false
     property bool connected: bridge.running
-    readonly property string cwd: FileUtils.trimFileProtocol(Directories.home)
+    readonly property string cwd: StandardPaths.writableLocation(StandardPaths.GenericDataLocation)
+        + "/illogical-impulse/codex/workspace"
     property string historyPath: ""
     property string status: ""
     property string error: ""

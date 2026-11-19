@@ -264,9 +264,11 @@ def main():
     bridge = None
     try:
         archive = Archive()
+        workspace = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "illogical-impulse/codex/workspace"
+        workspace.mkdir(parents=True, exist_ok=True, mode=0o700)
         process = subprocess.Popen(["codex", "app-server", "--listen", "stdio://"],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=sys.stderr, text=True, bufsize=1)
+                                   stderr=sys.stderr, text=True, bufsize=1, cwd=workspace)
 
         def send(data):
             process.stdin.write(json.dumps(data) + "\n")
