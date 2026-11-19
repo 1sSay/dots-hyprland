@@ -40,6 +40,7 @@ Enter отправляет сообщение, Shift+Enter добавляет с
 Режим политик AI «только локально» скрывает вкладку Codex, как и отключение AI.
 
 Реализация: `services/Codex.qml`, `modules/ii/sidebarLeft/CodexChat.qml`,
+`modules/ii/sidebarLeft/CodexControlButton.qml`, `modules/ii/sidebarLeft/CodexChoicePopup.qml`,
 `modules/ii/sidebarLeft/SidebarLeftContent.qml`, `scripts/ai/codex-sidebar.py`
 внутри `dots/.config/quickshell/ii/`.
 Для установки из родительского репозитория:
@@ -51,7 +52,8 @@ python3 scripts/install-codex-sidebar.py
 Установщик сохраняет существующие настройки панели и делает резервные копии
 изменяемых файлов в `~/.local/state/codex-sidebar-backups/`. Новые файлы
 копируются, поэтому активный конфиг не зависит от временного Git worktree.
-Quickshell обычно подхватывает изменения автоматически.
+После копирования всех компонентов установщик обновляет время `shell.qml`,
+чтобы Quickshell перечитал конфигурацию, включая новые зависимости.
 
 Проверка без обращения к модели:
 
