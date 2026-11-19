@@ -21,7 +21,12 @@ RippleButton {
     contentItem: RowLayout {
         id: controlContent
         spacing: 5
-        MaterialSymbol { text: control.materialIcon; iconSize: 18; color: Appearance.m3colors.m3onSurfaceVariant }
+        MaterialSymbol {
+            visible: control.materialIcon.length > 0
+            text: control.materialIcon
+            iconSize: 18
+            color: Appearance.m3colors.m3onSurfaceVariant
+        }
         StyledText {
             visible: control.label.length > 0
             text: control.label

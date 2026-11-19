@@ -129,6 +129,24 @@ class BridgeTests(unittest.TestCase):
             self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "test", "effort": "high"})
         self.assertFalse(self.bridge.busy)
 
+    def test_retired_model_is_hidden_and_old_chat_can_be_resumed(self):
+        retired = "gpt-6.1-sol"
+        self.bridge.models_received({"data": [{"model": retired}]})
+        self.assertEqual(self.bridge.models, {})
+        session = {"id": str(sidebar.uuid.uuid4()), "threadId": "old-thread",
+                   "cwd": self.temp.name, "title": "old chat", "model": retired,
+                   "effort": "high", "messages": [{"role": "user", "text": "hello", "id": "1"}]}
+        self.archive.save(session)
+        self.bridge.command({"action": "load", "id": session["id"]})
+        self.assertEqual(self.bridge.session["messages"], session["messages"])
+        self.assertEqual(self.bridge.session["model"], "gpt-6.1-terra")
+        self.assertEqual(self.bridge.session["effort"], "low")
+        with self.assertRaisesRegex(ValueError, "not offered"):
+            self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "next", "model": retired})
+        self.bridge.command({"action": "send", "cwd": self.temp.name, "text": "next"})
+        self.assertEqual(self.sent[-1]["method"], "thread/resume")
+        self.assertEqual(self.sent[-1]["params"]["threadId"], "old-thread")
+
 
 if __name__ == "__main__":
     unittest.main()

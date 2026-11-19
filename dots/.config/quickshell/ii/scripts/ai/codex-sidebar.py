@@ -14,6 +14,14 @@ import tempfile
 import threading
 import uuid
 
+SIDEBAR_MODELS = {
+    "gpt-6.1-terra": "Terra 6.1",
+    "gpt-6.2-sol": "Sol 6.2",
+    "gpt-6.2-astra": "Astra 6.2",
+}
+DEFAULT_MODEL = "gpt-6.1-terra"
+DEFAULT_EFFORT = "low"
+
 
 def emit(kind, **data):
     print(json.dumps({"event": kind, **data}, ensure_ascii=False), flush=True)
@@ -86,11 +94,13 @@ class Bridge:
 
     def models_received(self, result):
         for model in result.get("data", []):
-            self.models[model["model"]] = model
+            model_id = model["model"]
+            if model_id in SIDEBAR_MODELS:
+                self.models[model_id] = {**model, "sidebarLabel": SIDEBAR_MODELS[model_id]}
         if result.get("nextCursor"):
             self.rpc("model/list", {"limit": 100, "cursor": result["nextCursor"]}, self.models_received)
         else:
-            emit("models", models=list(self.models.values()))
+            emit("models", models=[self.models[model_id] for model_id in SIDEBAR_MODELS if model_id in self.models])
 
     def history(self):
         emit("history", sessions=self.archive.listing())
@@ -144,8 +154,9 @@ class Bridge:
                 self.snapshot()
             elif action == "load":
                 self.session = self.archive.load(data["id"])
-                self.session.setdefault("model", "gpt-6.1-terra")
-                self.session.setdefault("effort", "low")
+                if self.session.get("model") not in SIDEBAR_MODELS:
+                    self.session.update(model=DEFAULT_MODEL, effort=DEFAULT_EFFORT)
+                self.session.setdefault("effort", DEFAULT_EFFORT)
                 self.loaded = None
                 self.snapshot()
             else:
@@ -154,8 +165,10 @@ class Bridge:
                 text = data.get("text", "").strip()
                 if not text:
                     return
-                model = data.get("model", "gpt-6.1-terra")
-                effort = data.get("effort", "low")
+                model = data.get("model", DEFAULT_MODEL)
+                effort = data.get("effort", DEFAULT_EFFORT)
+                if model not in SIDEBAR_MODELS:
+                    raise ValueError("Model is not offered in the Codex sidebar: " + str(model))
                 if self.models:
                     if model not in self.models:
                         raise ValueError("Model is not in the Codex catalog: " + str(model))

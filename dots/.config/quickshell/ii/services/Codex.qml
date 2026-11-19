@@ -22,8 +22,7 @@ Singleton {
     property var models: []
     readonly property var currentModel: models.find(entry => entry.model === root.model)
     readonly property var efforts: currentModel?.supportedReasoningEfforts ?? [{reasoningEffort: "low", description: ""}]
-    readonly property string modelLabel: root.model === "gpt-6.1-terra" ? "Terra 6.1"
-        : (currentModel?.displayName ?? root.model).replace(/^GPT[- ]?/i, "").replace(/-/g, " ")
+    readonly property string modelLabel: currentModel?.sidebarLabel ?? (root.model === "gpt-6.1-terra" ? "Terra 6.1" : root.model)
     property ListModel messages: ListModel {}
 
     function connect() {

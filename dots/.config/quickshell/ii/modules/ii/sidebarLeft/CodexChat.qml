@@ -278,40 +278,18 @@ Item {
                     Layout.leftMargin: 5
                     spacing: 4
                     CodexControlButton {
-                        id: modelButton
                         materialIcon: "api"
-                        label: Codex.modelLabel
+                        label: Codex.modelLabel + " · " + Codex.effort
                         dropdown: true
-                        tooltip: Translation.tr("Choose model")
+                        tooltip: Translation.tr("Model and reasoning effort")
                         enabled: Codex.ready && !Codex.busy && Codex.models.length > 0
-                        toggled: modelPopup.visible
-                        onClicked: modelPopup.visible ? modelPopup.close() : modelPopup.open()
+                        toggled: settingsPopup.visible
+                        onClicked: settingsPopup.visible ? settingsPopup.close() : settingsPopup.open()
                         CodexChoicePopup {
-                            id: modelPopup
+                            id: settingsPopup
                             maxWidth: root.width - 12
                             maxHeight: root.height * 0.55
-                            choices: Codex.models.map(entry => ({value: entry.model, label: entry.displayName, description: entry.description}))
-                            currentValue: Codex.model
-                            onChosen: value => Codex.selectModel(value)
-                        }
-                    }
-                    CodexControlButton {
-                        id: effortButton
-                        materialIcon: "psychology"
-                        label: Codex.effort
-                        dropdown: true
-                        tooltip: Translation.tr("Reasoning effort")
-                        enabled: Codex.ready && !Codex.busy
-                        toggled: effortPopup.visible
-                        onClicked: effortPopup.visible ? effortPopup.close() : effortPopup.open()
-                        CodexChoicePopup {
-                            id: effortPopup
-                            maxWidth: root.width - 12
-                            maxHeight: root.height * 0.55
-                            x: Math.min(0, root.width - effortButton.x - width - 16)
-                            choices: Codex.efforts.map(entry => ({value: entry.reasoningEffort, label: entry.reasoningEffort, description: entry.description}))
-                            currentValue: Codex.effort
-                            onChosen: value => Codex.effort = value
+                            onClosed: input.forceActiveFocus()
                         }
                     }
                     Item { Layout.fillWidth: true }

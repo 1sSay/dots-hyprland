@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.services
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -9,13 +10,12 @@ Popup {
     id: picker
     property real maxWidth: 330
     property real maxHeight: 400
-    property var choices: []
-    property string currentValue: ""
-    signal chosen(string value)
+
     width: Math.min(330, picker.maxWidth)
-    height: Math.min(choicesList.contentHeight + 16, picker.maxHeight)
+    height: Math.min(options.implicitHeight + topPadding + bottomPadding, picker.maxHeight)
     y: -height - 8
-    padding: 8
+    padding: 12
+    focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         radius: Appearance.rounding.normal
@@ -23,38 +23,57 @@ Popup {
         border.width: 1
         border.color: Appearance.colors.colSecondaryContainer
     }
-    contentItem: StyledListView {
-        id: choicesList
-        spacing: 3
+
+    contentItem: ScrollView {
+        id: scroll
         clip: true
-        model: picker.choices
-        delegate: RippleButton {
-            id: choice
-            required property var modelData
-            width: choicesList.width
-            implicitHeight: 40
-            horizontalPadding: 10
-            buttonRadius: Appearance.rounding.small
-            toggled: modelData.value === picker.currentValue
-            colBackgroundToggled: Appearance.colors.colSecondaryContainer
-            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-            onClicked: { picker.chosen(modelData.value); picker.close(); }
-            contentItem: RowLayout {
-                StyledText {
-                    Layout.fillWidth: true
-                    text: choice.modelData.label
-                    elide: Text.ElideRight
-                    color: Appearance.m3colors.m3onSurface
-                }
-                MaterialSymbol {
-                    visible: choice.toggled
-                    text: "check"
-                    iconSize: 18
-                    color: Appearance.m3colors.m3onSecondaryContainer
+        contentWidth: availableWidth
+        contentHeight: options.implicitHeight
+
+        ColumnLayout {
+            id: options
+            width: scroll.availableWidth
+            spacing: 8
+
+            StyledText {
+                text: Translation.tr("Model")
+                color: Appearance.colors.colSubtext
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Repeater {
+                    model: Codex.models
+                    delegate: CodexControlButton {
+                        required property var modelData
+                        label: modelData.sidebarLabel
+                        tooltip: modelData.description ?? ""
+                        toggled: modelData.model === Codex.model
+                        onClicked: Codex.selectModel(modelData.model)
+                    }
                 }
             }
-            StyledToolTip { text: choice.modelData.description ?? ""; extraVisibleCondition: text.length > 0 }
+            StyledText {
+                Layout.topMargin: 4
+                text: Translation.tr("Reasoning effort")
+                color: Appearance.colors.colSubtext
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Repeater {
+                    model: Codex.efforts
+                    delegate: CodexControlButton {
+                        required property var modelData
+                        label: modelData.reasoningEffort
+                        tooltip: modelData.description ?? ""
+                        toggled: modelData.reasoningEffort === Codex.effort
+                        onClicked: Codex.effort = modelData.reasoningEffort
+                    }
+                }
+            }
         }
     }
 }
-
