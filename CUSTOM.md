@@ -53,6 +53,45 @@ Quickshell не запускается с root и не вызывает sudo. С
 Базовые файлы end-4 не изменяются. Настройки находятся в
 `dots/.config/hypr/custom/`; `custom/general.lua` загружает `custom.workspaces`.
 
+## Awakened PoE Trade
+
+Проверено с Hyprland 0.57.2 и `awakened-poe-trade-bin` 3.30.102.
+`custom/rules.lua` загружает `custom.awakened_poe_trade`: оверлей плавающий,
+без рамки, скруглений, размытия, тени и анимаций. Наведение мыши не забирает
+фокус; управление вводом и положением остаётся у electron-overlay-window.
+Правила игры и остальные приложения не меняются.
+
+Пользовательский ярлык `dots/.local/share/applications/awakened-poe-trade.desktop`
+запускает `awakened-poe-trade --ozone-platform=x11`. Он перекрывает системный
+ярлык с нерабочим `Exec=AppRun` и принудительно выбирает XWayland только для
+этого приложения. Автозапуск не добавлен.
+
+На текущей машине модуль скопирован в `~/.config/hypr/custom/`, строка
+`require("custom.awakened_poe_trade")` добавлена в существующий `custom/rules.lua`,
+ярлык скопирован в `~/.local/share/applications/`. Копии исходных активных файлов:
+`~/.local/state/hypr-awakened-poe-trade-backups/20261123-212347/`.
+Для другой установки перед подключением сохраните копии существующих файлов;
+перенесите модуль и ярлык, добавьте указанную строку и выполните
+`hyprctl reload config-only` и `update-desktop-database ~/.local/share/applications`.
+
+Запускать через меню приложений или командой:
+
+```sh
+awakened-poe-trade --ozone-platform=x11
+```
+
+Игра также должна использовать XWayland (на этой машине `steam_app_238960`
+уже использует его). Используйте оконный полноэкранный режим, затем наведите
+курсор на предмет и нажмите **Ctrl+D**; **Shift+Space** открывает оверлей.
+Настроенные в самом приложении сочетания имеют приоритет над этими стандартными.
+Запуск и XWayland проверены через `hyprctl clients`, ошибок конфига нет;
+проверка цены и возврата фокуса в самой игре требует ручной проверки.
+
+Источники: [Hyprland 0.57: Window Rules](https://wiki.hypr.land/0.57.0/configuring/core/rules/window-rules/),
+[настройка end-4](https://ii.clsty.link/en/ii-qs/03config/),
+[XWayland для APT](https://github.com/SnosMe/awakened-poe-trade/issues/1647),
+[правила оверлея и исправление фокуса](https://github.com/SnosMe/awakened-poe-trade/issues/1752).
+
 ## Рабочие столы
 
 Первый монитор — `eDP-1`, второй — `HDMI-A-1`.

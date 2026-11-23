@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Awakened PoE Trade
+Exec=awakened-poe-trade --ozone-platform=x11 %U
+Terminal=false
+Type=Application
+Icon=awakened-poe-trade
+StartupWMClass=Awakened PoE Trade
+Categories=Utility;
