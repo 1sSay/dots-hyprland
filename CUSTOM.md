@@ -27,8 +27,9 @@
 `~/.config/illogical-impulse/config.json` задайте `apps.taskManager` равным
 `"kitty htop"` и `appearance.wallpaperTheming.enableQtApps` равным `false`.
 Параметр отключает генерацию KDE-палитры из обоев. Установщик Arch
-использует обновлённые пакеты end-4, включая NetworkManager для панели
-Wi-Fi и GNOME Keyring для действующей интеграции входа и разблокировки.
+использует обновлённые пакеты end-4, включая NetworkManager и BlueZ
+для панели Wi-Fi и Bluetooth, а также GNOME Keyring для действующей
+интеграции входа и разблокировки.
 
 ## Codex в левой панели
 
