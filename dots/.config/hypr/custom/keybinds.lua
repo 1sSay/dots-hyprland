@@ -4,3 +4,22 @@ hl.bind("CTRL+SUPER+ALT+Slash", hl.dsp.exec_cmd("xdg-open ~/.config/hypr/custom/
 hl.bind("SUPER + SHIFT + F10", function()
     require("custom.workspaces").toggle()
 end, { description = "Workspaces: Invert monitor assignments" })
+
+-- Match the direction used on the laptop for mouse-wheel workspace navigation.
+hl.unbind("SUPER + mouse_up")
+hl.unbind("SUPER + mouse_down")
+hl.unbind("CTRL + SUPER + mouse_up")
+hl.unbind("CTRL + SUPER + mouse_down")
+hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "+1" }))
+hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "-1" }))
+hl.bind("CTRL + SUPER + mouse_up", hl.dsp.focus({ workspace = "r+1" }))
+hl.bind("CTRL + SUPER + mouse_down", hl.dsp.focus({ workspace = "r-1" }))
+
+for _, modifiers in ipairs({ "SUPER + SHIFT", "SUPER + ALT" }) do
+    local up = modifiers .. " + mouse_up"
+    local down = modifiers .. " + mouse_down"
+    hl.unbind(up)
+    hl.unbind(down)
+    hl.bind(up, hl.dsp.window.move({ workspace = "r+1" }))
+    hl.bind(down, hl.dsp.window.move({ workspace = "r-1" }))
+end
