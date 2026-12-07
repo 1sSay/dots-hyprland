@@ -1,5 +1,14 @@
 # Личные настройки Hyprland
 
+## Агент polkit в Hyprland
+
+`custom/execs.lua` запускает пользовательскую службу
+`hyprpolkitagent.service` при входе в Hyprland. Для этой установки нужен пакет
+`hyprpolkitagent`. В `~/.config/illogical-impulse/config.json` параметр
+`"useExternalPolkitAgent": true` отключает агент Quickshell.
+Состояние службы можно проверить командой
+`systemctl --user status hyprpolkitagent.service`.
+
 ## Codex в левой панели
 
 Вкладка **Codex** открывается по умолчанию и подключается автоматически.

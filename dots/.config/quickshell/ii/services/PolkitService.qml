@@ -4,12 +4,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Services.Polkit
+import qs.modules.common
 
 Singleton {
     id: root
-    property alias agent: polkitAgent
-    property alias active: polkitAgent.isActive
-    property alias flow: polkitAgent.flow
+    readonly property PolkitAgent agent: agentLoader.item as PolkitAgent
+    readonly property bool active: agent?.isActive ?? false
+    readonly property AuthFlow flow: agent?.flow ?? null
     property bool interactionAvailable: false
     property string cleanMessage: {
         if (!root.flow) return "";
@@ -40,10 +41,13 @@ Singleton {
         }
     }
 
-    PolkitAgent {
-        id: polkitAgent
-        onAuthenticationRequestStarted: {
-            root.interactionAvailable = true;
+    Loader {
+        id: agentLoader
+        active: Config.ready && !Config.options.useExternalPolkitAgent
+        sourceComponent: PolkitAgent {
+            onAuthenticationRequestStarted: {
+                root.interactionAvailable = true;
+            }
         }
     }
 }
