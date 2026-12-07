@@ -63,9 +63,14 @@ Singleton {
         saveKeyringData();
     }
 
-    function fetchKeyringData() {
-        // console.log("[KeyringStorage] Fetching keyring data...");
-        // console.log("[KeyringStorage] getData command:'" + getData.command.join("' '") + "'");
+    function fetchKeyringData(allowPrompt = true) {
+        if (getData.running) return;
+        const command = [
+            "bash", "-c", 'exec bash "$@" 2>/dev/null', "--",
+            `${Directories.scriptPath}/keyring/try_lookup.sh`,
+        ];
+        if (!allowPrompt) command.push("--if-unlocked");
+        getData.command = command;
         getData.running = true;
     }
 
@@ -92,9 +97,6 @@ Singleton {
 
     Process {
         id: getData
-        command: [ // We need to use echo for a newline so splitparser does parse
-            "bash", "-c", `${Directories.scriptPath}/keyring/try_lookup.sh 2> /dev/null`,
-        ]
         stdout: StdioCollector {
             id: keyringDataOutputCollector
             onStreamFinished: {
