@@ -1,19 +1,23 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-basic
 pkgver=1.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Illogical Impulse Basic Dependencies'
 arch=(any)
 license=(None)
 depends=(
   bc
   coreutils
+  gnome-keyring
+  htop
   cliphist
   cmake
   curl
   wget
   ripgrep
   jq
+  networkmanager
+  thunar
   xdg-user-dirs
   # Used in install script
   rsync

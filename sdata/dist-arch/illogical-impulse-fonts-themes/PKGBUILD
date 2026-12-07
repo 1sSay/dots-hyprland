@@ -1,21 +1,20 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-fonts-themes
 pkgver=1.0
-pkgrel=6
+pkgrel=7
 pkgdesc='Illogical Impulse Fonts and Theming Dependencies'
 arch=(any)
 license=(None)
 depends=(
   adw-gtk-theme-git
-  breeze
-  breeze-plus
-  darkly-bin
+  adwaita-icon-theme
   eza
   fish
   fontconfig
   kitty
   matugen
   otf-space-grotesk
+  qt6ct
   starship
   ttf-jetbrains-mono-nerd
   ttf-material-symbols-variable-git

@@ -9,6 +9,27 @@
 Состояние службы можно проверить командой
 `systemctl --user status hyprpolkitagent.service`.
 
+## Рабочее окружение без сеанса Plasma
+
+Портал Hyprland обрабатывает демонстрацию экрана, а GTK-портал открывает
+файловые диалоги. Настройка лежит в
+`dots/.config/xdg-desktop-portal/hyprland-portals.conf`.
+После её копирования выполните `systemctl --user restart xdg-desktop-portal.service`.
+
+В `custom/variables.lua` заданы Thunar и `kitty htop`. Quickshell использует
+`kitty htop` для списка процессов и Zenity для выбора обоев. Для Qt
+`custom/env.lua` включает qt6ct с тёмной палитрой Fusion и иконками Adwaita.
+При переходе с другой темы зайдите в Hyprland заново, чтобы все процессы
+получили новые переменные окружения.
+
+Для существующего профиля перед копированием сохраните копии активных
+файлов и объедините изменения с пользовательскими настройками. В
+`~/.config/illogical-impulse/config.json` задайте `apps.taskManager` равным
+`"kitty htop"` и `appearance.wallpaperTheming.enableQtApps` равным `false`.
+Параметр отключает генерацию KDE-палитры из обоев. Установщик Arch
+использует обновлённые пакеты end-4, включая NetworkManager для панели
+Wi-Fi и GNOME Keyring для действующей интеграции входа и разблокировки.
+
 ## Codex в левой панели
 
 Вкладка **Codex** открывается по умолчанию и подключается автоматически.
