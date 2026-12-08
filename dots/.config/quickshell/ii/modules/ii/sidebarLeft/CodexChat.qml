@@ -54,7 +54,10 @@ Item {
                 spacing: root.compact ? 7 : 10
                 topMargin: root.compact ? 0 : 50
                 popin: false
-                add: null
+                add: Transition {
+                    enabled: root.compact
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 185; easing.type: Easing.OutCubic }
+                }
                 model: Codex.messages
                 property bool follow: true
                 onMovementEnded: follow = atYEnd
@@ -63,12 +66,24 @@ Item {
                     id: message
                     required property string role
                     required property string text
+                    readonly property bool compactAction: root.compact && role === "tool"
                     width: messages.width
-                    implicitHeight: body.implicitHeight + 14
+                    implicitHeight: compactAction ? actionLoader.item?.implicitHeight ?? 28 : body.implicitHeight + 14
                     radius: Appearance.rounding.normal
-                    color: root.compact && message.role === "user" ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer1
+                    color: compactAction ? "transparent"
+                          : root.compact && role === "user" ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer1
+
+                    Loader {
+                        id: actionLoader
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        active: message.compactAction
+                        sourceComponent: CodexActionCard { actionText: message.text }
+                    }
+
                     ColumnLayout {
                         id: body
+                        visible: !message.compactAction
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 7 }
                         spacing: 3
                         Rectangle {
@@ -138,8 +153,12 @@ Item {
 
         StyledComboBox {
             Layout.fillWidth: true
-            visible: root.historyOpen
-            enabled: Codex.ready && !Codex.busy
+            Layout.preferredHeight: implicitHeight * opacity
+            opacity: root.historyOpen ? 1 : 0
+            visible: opacity > 0
+            clip: true
+            Behavior on opacity { NumberAnimation { duration: 175; easing.type: Easing.OutCubic } }
+            enabled: root.historyOpen && Codex.ready && !Codex.busy
             buttonIcon: "history"
             model: [{id: "", title: Translation.tr("Saved chats…")}, ...Codex.sessions]
             textRole: "title"
@@ -155,7 +174,11 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.min(approvalBody.implicitHeight + 20, 240)
-            visible: Codex.approval !== null
+            Layout.preferredHeight: implicitHeight * opacity
+            opacity: Codex.approval !== null ? 1 : 0
+            visible: opacity > 0
+            enabled: Codex.approval !== null
+            Behavior on opacity { NumberAnimation { duration: 175; easing.type: Easing.OutCubic } }
             radius: Appearance.rounding.normal - root.padding
             color: Appearance.colors.colLayer2
             clip: true
@@ -215,7 +238,10 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: 10
             Layout.rightMargin: 10
-            visible: progress.text.length > 0
+            Layout.preferredHeight: implicitHeight * opacity
+            opacity: text.length > 0 ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 175; easing.type: Easing.OutCubic } }
             text: Codex.error || (Codex.busy ? Translation.tr("Codex is working…") : "")
             color: Codex.error ? Appearance.colors.colError : Appearance.colors.colSubtext
             wrapMode: Text.Wrap

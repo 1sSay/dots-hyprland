@@ -11,12 +11,12 @@ import Quickshell
 WindowDialog {
     id: root
     property bool isSink: true
-    property bool showDeviceTabs: false
-    property bool outputSelected: isSink
+    property bool showBothDevices: false
     property var runOnDesktop: null
 
-    backgroundWidth: Math.min(width - 16, showDeviceTabs ? 550 : 350)
-    backgroundHeight: Math.min(height - 16, showDeviceTabs ? 470 : 520)
+    backgroundWidth: Math.min(width - 16, showBothDevices ? 740 : 350)
+    readonly property bool wide: backgroundWidth >= 550
+    backgroundHeight: Math.min(height - 16, showBothDevices ? (wide ? 470 : 650) : 520)
     backgroundAnimationMovementDistance: 14
 
     RowLayout {
@@ -30,7 +30,7 @@ WindowDialog {
         }
         StyledText {
             Layout.fillWidth: true
-            text: root.showDeviceTabs ? "Микшер" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
+            text: root.showBothDevices ? "Микшер" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
             font.pixelSize: 22
             font.weight: Font.DemiBold
         }
@@ -51,57 +51,33 @@ WindowDialog {
         }
     }
 
-    RowLayout {
-        visible: root.showDeviceTabs
-        Layout.fillWidth: true
-        spacing: 6
-
-        Repeater {
-            model: 2
-            RippleButton {
-                id: tab
-                required property int index
-                readonly property string label: index === 0 ? "Вывод" : "Ввод"
-                readonly property string symbol: index === 0 ? "speaker" : "mic"
-                toggled: root.outputSelected === (index === 0)
-                onClicked: root.outputSelected = index === 0
-                Layout.fillWidth: true
-                implicitHeight: 38
-                buttonRadius: 11
-                colBackground: Appearance.colors.colLayer1
-                colBackgroundToggled: Appearance.colors.colSecondaryContainer
-                colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-                Accessible.name: label
-
-                contentItem: RowLayout {
-                    spacing: 7
-
-                    Item { Layout.fillWidth: true }
-                    MaterialSymbol {
-                        text: tab.symbol
-                        iconSize: 18
-                        color: tab.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
-                    }
-                    StyledText {
-                        text: tab.label
-                        font.weight: Font.DemiBold
-                        color: tab.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
-                    }
-                    Item { Layout.fillWidth: true }
-                }
-            }
-        }
-    }
-
-    VolumeDialogContent {
+    GridLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        isSink: root.outputSelected
+        columns: root.wide ? 2 : 1
+        uniformCellWidths: true
+        uniformCellHeights: true
+        columnSpacing: 12
+        rowSpacing: 10
+
+        VolumeDialogContent {
+            visible: root.isSink || root.showBothDevices
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            isSink: true
+        }
+
+        VolumeDialogContent {
+            visible: !root.isSink || root.showBothDevices
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            isSink: false
+        }
     }
 
     DialogButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: root.showDeviceTabs ? "Дополнительные настройки" : Translation.tr("Details")
+        buttonText: root.showBothDevices ? "Дополнительные настройки" : Translation.tr("Details")
         onClicked: {
             const openMixer = () => Quickshell.execDetached(["bash", "-c", Config.options.apps.volumeMixer]);
             if (root.runOnDesktop) root.runOnDesktop(openMixer);

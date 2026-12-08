@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import "../sidebarRight/calendar/calendar_layout.js" as CalendarLayout
+import qs.modules.common.functions
 
 DashboardTile {
     id: tile
@@ -17,18 +17,30 @@ DashboardTile {
     property int monthOffset: 0
     property int requestedOffset: 0
     property int previousOffset: 0
-    property int direction: 1
     property real progress: 1
 
-    function dateFor(offset: int): date {
-        return offset === 0 ? today : new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    readonly property int previousDay: weekStart(previousOffset)
+    readonly property int currentDay: weekStart(monthOffset)
+    readonly property int todayNumber: dayNumber(today)
+
+    function monthDate(offset: int): date {
+        return new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    }
+
+    // Use whole civil days so weeks remain seven days across clock changes.
+    function dayNumber(date: date): int {
+        return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    }
+
+    function weekStart(offset: int): int {
+        const first = monthDate(offset);
+        return dayNumber(first) - (first.getDay() + 6) % 7;
     }
 
     function showMonth(offset: int): void {
         requestedOffset = offset;
         if (flip.running || offset === monthOffset) return;
         previousOffset = monthOffset;
-        direction = offset > monthOffset ? -1 : 1;
         monthOffset = offset;
         progress = 0;
         flip.start();
@@ -41,7 +53,10 @@ DashboardTile {
         to: 1
         duration: 270
         easing.type: Easing.InOutCubic
-        onFinished: tile.showMonth(tile.requestedOffset)
+        onFinished: {
+            tile.previousOffset = tile.monthOffset;
+            tile.showMonth(tile.requestedOffset);
+        }
     }
 
     ColumnLayout {
@@ -63,9 +78,9 @@ DashboardTile {
                     model: [true, false]
                     StyledText {
                         required property bool modelData
-                        readonly property date month: tile.dateFor(modelData ? tile.previousOffset : tile.monthOffset)
+                        readonly property date month: tile.monthDate(modelData ? tile.previousOffset : tile.monthOffset)
                         width: parent.width
-                        y: (modelData ? -tile.progress : 1 - tile.progress) * tile.direction * parent.height
+                        y: (modelData ? -tile.progress : 1 - tile.progress) * (tile.monthOffset > tile.previousOffset ? 1 : -1) * parent.height
                         visible: !modelData || tile.progress < 1
                         text: tile.locale.standaloneMonthName(month.getMonth(), Locale.LongFormat) + " " + month.getFullYear()
                         font.capitalization: Font.Capitalize
@@ -114,51 +129,53 @@ DashboardTile {
             Layout.fillHeight: true
             clip: true
 
-            Repeater {
-                model: [true, false]
-                GridLayout {
-                    id: monthGrid
-                    required property bool modelData
-                    readonly property int offset: modelData ? tile.previousOffset : tile.monthOffset
-                    readonly property var days: [].concat.apply([], CalendarLayout.getCalendarLayout(tile.dateFor(offset), offset === 0))
+            Item {
+                id: dates
+                readonly property real rowHeight: pages.height / 6
+                readonly property real columnWidth: (width + 2) / 7
+                readonly property real firstVisibleDay: tile.previousDay + (tile.currentDay - tile.previousDay) * tile.progress
+                readonly property int firstDay: Math.floor((firstVisibleDay - tile.currentDay) / 7) * 7 + tile.currentDay
+                readonly property int previousMonth: tile.today.getFullYear() * 12 + tile.today.getMonth() + tile.previousOffset
+                readonly property int currentMonth: tile.today.getFullYear() * 12 + tile.today.getMonth() + tile.monthOffset
 
-                    width: pages.width
-                    height: pages.height
-                    y: (modelData ? -tile.progress : 1 - tile.progress) * tile.direction * height
-                    visible: !modelData || tile.progress < 1
-                    columns: 7
-                    uniformCellWidths: true
-                    uniformCellHeights: true
-                    rowSpacing: 0
-                    columnSpacing: 2
+                width: pages.width
+                height: rowHeight * 7
+                y: (firstDay - firstVisibleDay) / 7 * rowHeight
 
-                    Repeater {
-                        model: monthGrid.days
-                        Item {
-                            id: day
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
+                Repeater {
+                    model: 49
+                    Item {
+                        id: day
+                        required property int index
+                        readonly property int number: dates.firstDay + index
+                        readonly property var date: new Date(number * 86400000)
+                        readonly property int month: date.getUTCFullYear() * 12 + date.getUTCMonth()
+                        readonly property bool isToday: number === tile.todayNumber
+                        readonly property bool weekend: index % 7 >= 5
+                        readonly property real emphasis: (month === dates.previousMonth ? 1 - tile.progress : 0)
+                                                       + (month === dates.currentMonth ? tile.progress : 0)
+                        x: (index % 7) * dates.columnWidth
+                        y: Math.floor(index / 7) * dates.rowHeight
+                        width: dates.columnWidth - 2
+                        height: dates.rowHeight
 
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Math.min(Math.max(0, day.width - 4), height)
-                                height: Math.max(0, day.height - 2)
-                                radius: height / 2
-                                visible: day.modelData.today === 1
-                                color: Appearance.colors.colPrimary
-                            }
-                            StyledText {
-                                anchors.centerIn: parent
-                                text: day.modelData.day
-                                color: day.modelData.today === 1 ? Appearance.colors.colOnPrimary
-                                     : day.modelData.today < 0 ? Appearance.colors.colSubtext
-                                     : day.index % 7 >= 5 ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
-                                opacity: day.modelData.today < 0 ? 0.53 : 1
-                                font.pixelSize: 13
-                                font.weight: day.modelData.today === 1 ? Font.DemiBold : Font.Normal
-                            }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.min(Math.max(0, day.width - 4), height)
+                            height: Math.max(0, day.height - 2)
+                            radius: height / 2
+                            visible: day.isToday
+                            color: Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: day.date.getUTCDate()
+                            color: day.isToday ? Appearance.colors.colOnPrimary : ColorUtils.mix(
+                                day.weekend ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0,
+                                Appearance.colors.colSubtext, day.emphasis)
+                            opacity: day.isToday ? 1 : 0.53 + 0.47 * day.emphasis
+                            font.pixelSize: 13
+                            font.weight: day.isToday ? Font.DemiBold : Font.Normal
                         }
                     }
                 }

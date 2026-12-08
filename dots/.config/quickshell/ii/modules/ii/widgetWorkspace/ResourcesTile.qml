@@ -34,6 +34,7 @@ DashboardTile {
                 symbol: "memory"
                 reading: ResourceUsage.memoryUsedPercentage * 100
                 history: ResourceUsage.memoryUsageHistory
+                warmAt: 70
                 detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed) + " из " + ResourceUsage.kbToGbString(ResourceUsage.memoryTotal)
             }
         }
@@ -62,6 +63,8 @@ DashboardTile {
                 symbol: "thermostat"
                 reading: ResourceUsage.cpuTemperature
                 history: ResourceUsage.cpuTemperatureHistory
+                warmAt: 60
+                hotAt: 90
                 accent: Appearance.m3colors.m3tertiary
             }
             ResourceMetric {
@@ -70,6 +73,8 @@ DashboardTile {
                 symbol: "thermostat"
                 reading: ResourceUsage.gpuTemperature
                 history: ResourceUsage.gpuTemperatureHistory
+                warmAt: 60
+                hotAt: 90
                 accent: Appearance.m3colors.m3tertiary
             }
             ResourceMetric {
@@ -78,6 +83,8 @@ DashboardTile {
                 symbol: "mode_fan"
                 reading: ResourceUsage.fan1Rpm
                 history: ResourceUsage.fan1History
+                warmAt: ResourceUsage.fan1ReferenceRpm * 0.60
+                hotAt: ResourceUsage.fan1ReferenceRpm
                 accent: Appearance.m3colors.m3secondary
             }
             ResourceMetric {
@@ -86,6 +93,8 @@ DashboardTile {
                 symbol: "mode_fan"
                 reading: ResourceUsage.fan2Rpm
                 history: ResourceUsage.fan2History
+                warmAt: ResourceUsage.fan2ReferenceRpm * 0.60
+                hotAt: ResourceUsage.fan2ReferenceRpm
                 accent: Appearance.m3colors.m3secondary
             }
         }

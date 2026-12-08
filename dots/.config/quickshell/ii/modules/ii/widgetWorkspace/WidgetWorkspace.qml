@@ -98,7 +98,7 @@ Variants {
 
             sourceComponent: Item {
                 id: dashboard
-                readonly property bool dialogOpen: quickSettings.dialogOpen
+                readonly property bool dialogOpen: quickSettings.dialogOpen || notifications.dialogOpen
 
                 RowLayout {
                     anchors.fill: parent
@@ -156,6 +156,9 @@ Variants {
                         spacing: 12
 
                         NotificationsTile {
+                            id: notifications
+                            dialogParent: dashboard
+                            dashboardOpen: panel.onWidgets
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredHeight: 488

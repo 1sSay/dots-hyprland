@@ -22,7 +22,7 @@ DashboardTile {
     required property var runOnDesktop
 
     property bool captureOpen: false
-    readonly property bool dialogOpen: dialogHost.dialogOpen || captureOpen
+    readonly property bool dialogOpen: dialogHost.dialogOpen || captureDialog.active
 
     onDashboardOpenChanged: {
         if (dashboardOpen) return;
@@ -43,19 +43,17 @@ DashboardTile {
         mainAction: () => tile.captureOpen = true
     }
 
-    Loader {
+    WindowDialogLoader {
+        id: captureDialog
         parent: tile.dialogParent
-        anchors.fill: parent
         z: 10
-        active: tile.captureOpen
-        onLoaded: item.forceActiveFocus()
+        shown: tile.captureOpen
+        onDismissed: tile.captureOpen = false
 
         sourceComponent: WindowDialog {
-            show: true
             backgroundWidth: Math.min(width - 16, 344)
             backgroundHeight: 154
             backgroundAnimationMovementDistance: 14
-            onDismiss: tile.captureOpen = false
 
             RowLayout {
                 Layout.fillWidth: true

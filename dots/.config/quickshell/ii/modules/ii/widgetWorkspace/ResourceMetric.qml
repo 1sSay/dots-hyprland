@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 
 Rectangle {
     id: metric
@@ -14,6 +15,10 @@ Rectangle {
     required property list<real> history
     property string detail: ""
     property color accent: Appearance.colors.colPrimary
+    property real warmAt: 55
+    property real hotAt: 95
+    readonly property real intensity: Math.max(0, Math.min(1, (displayedReading - warmAt) / (hotAt - warmAt)))
+    readonly property color indicatorColor: ColorUtils.mix(Appearance.colors.colError, accent, intensity)
     property real displayedReading: reading ?? 0
     Behavior on displayedReading { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
 
@@ -21,7 +26,7 @@ Rectangle {
     Layout.fillHeight: true
     Layout.minimumHeight: 60
     radius: 13
-    color: Appearance.colors.colLayer1
+    color: ColorUtils.mix(Appearance.colors.colErrorContainer, Appearance.colors.colLayer1, intensity * 0.30)
 
     ColumnLayout {
         anchors.fill: parent
@@ -35,7 +40,7 @@ Rectangle {
             MaterialSymbol {
                 text: metric.symbol
                 iconSize: 17
-                color: metric.accent
+                color: metric.indicatorColor
             }
             StyledText {
                 Layout.fillWidth: true
@@ -47,7 +52,7 @@ Rectangle {
             }
             StyledText {
                 text: metric.reading === null ? "—" : Math.round(metric.displayedReading)
-                color: metric.accent
+                color: metric.indicatorColor
                 font.pixelSize: 19
                 font.weight: Font.DemiBold
             }
@@ -81,7 +86,7 @@ Rectangle {
                 values: metric.history
                 points: 30
                 alignment: Graph.Alignment.Right
-                color: metric.accent
+                color: metric.indicatorColor
                 fillOpacity: 0.19
             }
         }

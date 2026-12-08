@@ -31,8 +31,8 @@ Item {
     property bool dialogsOnly: false
     property Item dialogParent: root
     property var runOnDesktop: null
-    readonly property bool dialogOpen: showAudioOutputDialog || showAudioInputDialog
-                                      || showBluetoothDialog || showNightLightDialog || showWifiDialog
+    readonly property bool dialogOpen: outputDialog.active || inputDialog.active
+                                      || bluetoothDialog.active || nightLightDialog.active || wifiDialog.active
 
     function closeDialogs() {
         showWifiDialog = false;
@@ -130,28 +130,29 @@ Item {
     }
 
     ToggleDialog {
-        expanded: root.dialogsOnly
+        id: outputDialog
         shownPropertyString: "showAudioOutputDialog"
-        dialog: VolumeDialog {
+        sourceComponent: VolumeDialog {
             isSink: true
-            showDeviceTabs: root.dialogsOnly
+            showBothDevices: root.dialogsOnly
             runOnDesktop: root.runOnDesktop
         }
     }
 
     ToggleDialog {
-        expanded: root.dialogsOnly
+        id: inputDialog
         shownPropertyString: "showAudioInputDialog"
-        dialog: VolumeDialog {
+        sourceComponent: VolumeDialog {
             isSink: false
-            showDeviceTabs: root.dialogsOnly
+            showBothDevices: root.dialogsOnly
             runOnDesktop: root.runOnDesktop
         }
     }
 
     ToggleDialog {
+        id: bluetoothDialog
         shownPropertyString: "showBluetoothDialog"
-        dialog: BluetoothDialog {}
+        sourceComponent: BluetoothDialog {}
         onShownChanged: {
             if (!Bluetooth.defaultAdapter) return;
             if (!shown) {
@@ -164,13 +165,15 @@ Item {
     }
 
     ToggleDialog {
+        id: nightLightDialog
         shownPropertyString: "showNightLightDialog"
-        dialog: NightLightDialog {}
+        sourceComponent: NightLightDialog {}
     }
 
     ToggleDialog {
+        id: wifiDialog
         shownPropertyString: "showWifiDialog"
-        dialog: WifiDialog {}
+        sourceComponent: WifiDialog {}
         onShownChanged: {
             if (!shown) return;
             Network.enableWifi();
@@ -178,30 +181,12 @@ Item {
         }
     }
 
-    component ToggleDialog: Loader {
-        id: toggleDialogLoader
+    component ToggleDialog: WindowDialogLoader {
         required property string shownPropertyString
-        property alias dialog: toggleDialogLoader.sourceComponent
-        readonly property bool shown: root[shownPropertyString]
+        shown: root[shownPropertyString]
         parent: root.dialogParent
-        property bool expanded: false
-        anchors.fill: !root.dialogsOnly || expanded ? parent : undefined
-        anchors.centerIn: root.dialogsOnly && !expanded ? parent : undefined
-        width: root.dialogsOnly && !expanded ? Math.min(parent.width, 440) : parent.width
-        height: root.dialogsOnly && !expanded ? Math.min(parent.height, 540) : parent.height
         z: 10
-
-        active: shown
-        onLoaded: {
-            item.show = true;
-            item.forceActiveFocus();
-        }
-        Connections {
-            target: toggleDialogLoader.item
-            function onDismiss() {
-                root[toggleDialogLoader.shownPropertyString] = false;
-            }
-        }
+        onDismissed: root[shownPropertyString] = false
     }
 
     component LoaderedQuickPanelImplementation: Loader {

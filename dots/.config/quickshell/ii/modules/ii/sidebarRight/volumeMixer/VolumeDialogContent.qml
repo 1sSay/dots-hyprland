@@ -35,8 +35,10 @@ ColumnLayout {
             }
             StyledComboBox {
                 Layout.fillWidth: true
+                buttonIcon: root.isSink ? "speaker" : "mic"
                 enabled: root.devices.length > 0
-                model: root.devices.map(node => Audio.friendlyDeviceName(node))
+                textRole: "name"
+                model: root.devices.map(node => ({name: Audio.friendlyDeviceName(node)}))
                 currentIndex: root.devices.findIndex(item => item === root.defaultNode)
                 onActivated: index => {
                     const device = root.devices[index];

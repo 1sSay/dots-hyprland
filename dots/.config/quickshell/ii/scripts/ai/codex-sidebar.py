@@ -267,7 +267,8 @@ class Bridge:
                 text = item.get("command") or kind
                 if kind == "fileChange":
                     text += ": " + ", ".join(c.get("path", "") for c in item.get("changes", []))
-                self.message(item["id"], "tool", text + " — " + item.get("status", "inProgress"))
+                default_status = "completed" if method == "item/completed" else "inProgress"
+                self.message(item["id"], "tool", text + " — " + (item.get("status") or default_status))
             if method == "item/completed":
                 self.save()
         elif method == "turn/started":
