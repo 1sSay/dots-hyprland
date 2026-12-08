@@ -11,6 +11,8 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
+import "../../common/functions/WorkspaceSlots.js" as WorkspaceSlots
+
 Item {
     id: root
     required property var screen
@@ -19,7 +21,7 @@ Item {
     // Clamp to avoid lock-screen temp workspace (2147483647 - N) leaking into UI
     readonly property int effectiveActiveWorkspaceId: Math.max(1, Math.min(100, monitor?.activeWorkspace?.id ?? 1))
     readonly property int workspacesShown: Config.options.overview.rows * Config.options.overview.columns
-    readonly property int workspaceGroup: Math.floor((effectiveActiveWorkspaceId - 1) / workspacesShown)
+    readonly property int workspaceGroup: Math.floor((WorkspaceSlots.slotForId(effectiveActiveWorkspaceId) - 1) / workspacesShown)
     property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
     property var windows: HyprlandData.windowList
     property var windowByAddress: HyprlandData.windowByAddress
@@ -55,12 +57,12 @@ Item {
     
     function getWsRow(ws) {
         // 1-indexed workspace, 0-indexed row
-        var normalRow = Math.floor((ws - 1) / Config.options.overview.columns) % Config.options.overview.rows;
+        var normalRow = Math.floor((WorkspaceSlots.slotForId(ws) - 1) / Config.options.overview.columns) % Config.options.overview.rows;
         return (Config.options.overview.orderBottomUp ? Config.options.overview.rows - normalRow - 1 : normalRow);
     }
     function getWsColumn(ws) {
         // 1-indexed workspace, 0-indexed column
-        var normalCol = (ws - 1) % Config.options.overview.columns;
+        var normalCol = (WorkspaceSlots.slotForId(ws) - 1) % Config.options.overview.columns;
         return (Config.options.overview.orderRightLeft ? Config.options.overview.columns - normalCol - 1 : normalCol);
     }
     function getWsInCell(ri, ci) {
@@ -102,7 +104,7 @@ Item {
                             id: workspace
                             required property int index
                             property int colIndex: index
-                            property int workspaceValue: root.workspaceGroup * root.workspacesShown + getWsInCell(row.index, colIndex)
+                            property int workspaceValue: WorkspaceSlots.idForSlot(root.workspaceGroup * root.workspacesShown + getWsInCell(row.index, colIndex))
                             property color defaultWorkspaceColor: Appearance.colors.colSurfaceContainerLow
                             property color hoveredWorkspaceColor: ColorUtils.mix(defaultWorkspaceColor, Appearance.colors.colLayer1Hover, 0.1)
                             property color hoveredBorderColor: Appearance.colors.colLayer2Hover
@@ -179,8 +181,11 @@ Item {
                         return ToplevelManager.toplevels.values.filter((toplevel) => {
                             const address = `0x${toplevel.HyprlandToplevel?.address}`
                             var win = windowByAddress[address]
-                            const inWorkspaceGroup = (root.workspaceGroup * root.workspacesShown < win?.workspace?.id && win?.workspace?.id <= (root.workspaceGroup + 1) * root.workspacesShown)
-                            return inWorkspaceGroup;
+                            const id = win?.workspace?.id;
+                            const slot = WorkspaceSlots.slotForId(id);
+                            return id !== WorkspaceSlots.widgetWorkspaceId &&
+                                root.workspaceGroup * root.workspacesShown < slot &&
+                                slot <= (root.workspaceGroup + 1) * root.workspacesShown;
                         })
                     }
                 }
@@ -303,6 +308,7 @@ Item {
 
             Rectangle { // Focused workspace indicator
                 id: focusedWorkspaceIndicator
+                visible: root.effectiveActiveWorkspaceId !== WorkspaceSlots.widgetWorkspaceId
                 property int rowIndex: getWsRow(root.effectiveActiveWorkspaceId)
                 property int colIndex: getWsColumn(root.effectiveActiveWorkspaceId)
                 x: (root.workspaceImplicitWidth + workspaceSpacing) * colIndex
