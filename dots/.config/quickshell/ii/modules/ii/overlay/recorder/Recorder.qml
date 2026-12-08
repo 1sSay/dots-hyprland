@@ -100,8 +100,8 @@ StyledOverlayWidget {
         id: bigButton
         required property string materialSymbol
         required property string name
-        implicitHeight: 66
-        implicitWidth: 66
+        implicitHeight: root.embedded ? Math.min(56, Math.max(28, (root.width - 54) / 4)) : 66
+        implicitWidth: implicitHeight
         buttonRadius: height / 2
 
         colBackground: Appearance.colors.colLayer3

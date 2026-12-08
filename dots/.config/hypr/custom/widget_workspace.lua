@@ -17,6 +17,19 @@ end
 remember_desktop(hl.get_active_workspace())
 hl.on("workspace.active", remember_desktop)
 
+-- The numbered end-4 bindings use this helper for both focus and window moves.
+-- Match the bar's numbering, which omits workspace 11 from the visible slots.
+function workspace_in_group(index)
+    local current = hl.get_active_workspace()
+    local id = current and current.id or 1
+    if id == widget_workspace then
+        id = tonumber(current.monitor and last_desktop[current.monitor.name]) or 1
+    end
+    local slot = id > widget_workspace and id - 1 or id
+    local target = math.floor((slot - 1) / workspaceGroupSize) * workspaceGroupSize + index
+    return target >= widget_workspace and target + 1 or target
+end
+
 local function keep_widgets_only(window)
     local workspace = window.workspace
     if workspace and workspace.id == widget_workspace and workspace.monitor then

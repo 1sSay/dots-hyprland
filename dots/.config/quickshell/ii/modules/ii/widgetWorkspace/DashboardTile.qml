@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 Rectangle {
@@ -13,7 +14,7 @@ Rectangle {
     default property alias tileContent: content.data
 
     radius: 19
-    color: Appearance.colors.colLayer0
+    color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.07)
     border.color: Appearance.colors.colLayer0Border
     border.width: 1
 

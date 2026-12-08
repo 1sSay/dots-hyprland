@@ -11,10 +11,11 @@ import Quickshell.Services.Pipewire
 WindowDialog {
     id: root
     property bool isSink: true
+    property bool showDeviceTabs: false
     backgroundHeight: 600
 
     WindowDialogTitle {
-        text: root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
+        text: root.showDeviceTabs ? "Микшер" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
     }
 
     WindowDialogSeparator {
@@ -23,8 +24,20 @@ WindowDialog {
         Layout.rightMargin: 0
     }
 
+    Loader {
+        id: deviceTabs
+        active: root.showDeviceTabs
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: SecondaryTabBar {
+            currentIndex: root.isSink ? 0 : 1
+            SecondaryTabButton { buttonIcon: "media_output"; buttonText: Translation.tr("Output") }
+            SecondaryTabButton { buttonIcon: "mic"; buttonText: Translation.tr("Input") }
+        }
+    }
+
     VolumeDialogContent {
-        isSink: root.isSink
+        isSink: deviceTabs.item ? deviceTabs.item.currentIndex === 0 : root.isSink
     }
 
     WindowDialogButtonRow {

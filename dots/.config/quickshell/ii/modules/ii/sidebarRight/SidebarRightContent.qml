@@ -136,6 +136,7 @@ Item {
         shownPropertyString: "showAudioOutputDialog"
         dialog: VolumeDialog {
             isSink: true
+            showDeviceTabs: root.controlsOnly
         }
     }
 
@@ -143,6 +144,7 @@ Item {
         shownPropertyString: "showAudioInputDialog"
         dialog: VolumeDialog {
             isSink: false
+            showDeviceTabs: root.controlsOnly
         }
     }
 
