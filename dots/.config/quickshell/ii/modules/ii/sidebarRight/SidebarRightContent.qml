@@ -28,9 +28,11 @@ Item {
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
     property bool editMode: false
-    property bool controlsOnly: false
+    property bool dialogsOnly: false
     property Item dialogParent: root
     property var runOnDesktop: null
+    readonly property bool dialogOpen: showAudioOutputDialog || showAudioInputDialog
+                                      || showBluetoothDialog || showNightLightDialog || showWifiDialog
 
     function closeDialogs() {
         showWifiDialog = false;
@@ -45,16 +47,15 @@ Item {
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
-            if (!root.controlsOnly && !GlobalStates.sidebarRightOpen) root.closeDialogs();
+            if (!root.dialogsOnly && !GlobalStates.sidebarRightOpen) root.closeDialogs();
         }
     }
 
-    readonly property real controlsHeight: controlLayout.implicitHeight + 2 * sidebarPadding
-    implicitHeight: controlsOnly ? controlsHeight : sidebarRightBackground.implicitHeight
+    implicitHeight: dialogsOnly ? 0 : sidebarRightBackground.implicitHeight
     implicitWidth: sidebarRightBackground.implicitWidth
 
     StyledRectangularShadow {
-        visible: !root.controlsOnly
+        visible: !root.dialogsOnly
         target: sidebarRightBackground
     }
     Rectangle {
@@ -63,13 +64,13 @@ Item {
         anchors.fill: parent
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-        color: root.controlsOnly ? "transparent" : Appearance.colors.colLayer0
-        border.width: root.controlsOnly ? 0 : 1
+        visible: !root.dialogsOnly
+        color: Appearance.colors.colLayer0
+        border.width: 1
         border.color: Appearance.colors.colLayer0Border
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
         ColumnLayout {
-            id: controlLayout
             anchors.fill: parent
             anchors.margins: sidebarPadding
             spacing: sidebarPadding
@@ -88,7 +89,7 @@ Item {
                 visible: active
                 active: {
                     const configQuickSliders = Config.options.sidebar.quickSliders
-                    if (root.controlsOnly || !configQuickSliders.enable) return false
+                    if (root.dialogsOnly || !configQuickSliders.enable) return false
                     if (!configQuickSliders.showMic && !configQuickSliders.showVolume && !configQuickSliders.showBrightness) return false;
                     return true;
                 }
@@ -108,7 +109,7 @@ Item {
             }
 
             Loader {
-                active: !root.controlsOnly
+                active: !root.dialogsOnly
                 visible: active
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: true
@@ -117,7 +118,7 @@ Item {
             }
 
             Loader {
-                active: !root.controlsOnly
+                active: !root.dialogsOnly
                 visible: active
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
@@ -125,26 +126,26 @@ Item {
                 sourceComponent: BottomWidgetGroup {}
             }
 
-            Item {
-                visible: root.controlsOnly
-                Layout.fillHeight: true
-            }
         }
     }
 
     ToggleDialog {
+        expanded: root.dialogsOnly
         shownPropertyString: "showAudioOutputDialog"
         dialog: VolumeDialog {
             isSink: true
-            showDeviceTabs: root.controlsOnly
+            showDeviceTabs: root.dialogsOnly
+            runOnDesktop: root.runOnDesktop
         }
     }
 
     ToggleDialog {
+        expanded: root.dialogsOnly
         shownPropertyString: "showAudioInputDialog"
         dialog: VolumeDialog {
             isSink: false
-            showDeviceTabs: root.controlsOnly
+            showDeviceTabs: root.dialogsOnly
+            runOnDesktop: root.runOnDesktop
         }
     }
 
@@ -152,6 +153,7 @@ Item {
         shownPropertyString: "showBluetoothDialog"
         dialog: BluetoothDialog {}
         onShownChanged: {
+            if (!Bluetooth.defaultAdapter) return;
             if (!shown) {
                 Bluetooth.defaultAdapter.discovering = false;
             } else {
@@ -182,28 +184,22 @@ Item {
         property alias dialog: toggleDialogLoader.sourceComponent
         readonly property bool shown: root[shownPropertyString]
         parent: root.dialogParent
-        anchors.fill: root.controlsOnly ? undefined : parent
-        anchors.centerIn: root.controlsOnly ? parent : undefined
-        width: root.controlsOnly ? Math.min(parent.width, 440) : parent.width
-        height: root.controlsOnly ? Math.min(parent.height, 540) : parent.height
+        property bool expanded: false
+        anchors.fill: !root.dialogsOnly || expanded ? parent : undefined
+        anchors.centerIn: root.dialogsOnly && !expanded ? parent : undefined
+        width: root.dialogsOnly && !expanded ? Math.min(parent.width, 440) : parent.width
+        height: root.dialogsOnly && !expanded ? Math.min(parent.height, 540) : parent.height
         z: 10
 
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
         active: shown
-        onActiveChanged: {
-            if (active) {
-                item.show = true;
-                item.forceActiveFocus();
-            }
+        onLoaded: {
+            item.show = true;
+            item.forceActiveFocus();
         }
         Connections {
             target: toggleDialogLoader.item
             function onDismiss() {
-                toggleDialogLoader.item.show = false
                 root[toggleDialogLoader.shownPropertyString] = false;
-            }
-            function onVisibleChanged() {
-                if (!toggleDialogLoader.item.visible && !root[toggleDialogLoader.shownPropertyString]) toggleDialogLoader.active = false;
             }
         }
     }
@@ -214,7 +210,7 @@ Item {
         Layout.alignment: item?.Layout.alignment ?? Qt.AlignHCenter
         Layout.fillWidth: item?.Layout.fillWidth ?? false
         visible: active
-        active: Config.options.sidebar.quickToggles.style === styleName
+        active: !root.dialogsOnly && Config.options.sidebar.quickToggles.style === styleName
         Connections {
             target: quickPanelImplLoader.item
             function onOpenAudioOutputDialog() {

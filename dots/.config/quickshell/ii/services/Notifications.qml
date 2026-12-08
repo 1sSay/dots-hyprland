@@ -25,31 +25,36 @@ Singleton {
             "text": action.text,
         })) ?? []
         property bool popup: false
-        property bool isTransient: notification?.hints.transient ?? false
-        property string appIcon: notification?.appIcon ?? ""
-        property string appName: notification?.appName ?? ""
-        property string body: notification?.body ?? ""
-        property string image: notification?.image ?? ""
-        property string summary: notification?.summary ?? ""
+        property bool isTransient: notification?.hints?.transient ?? false
+        property string appIcon: notification?.appIcon ?? receivedSnapshot?.appIcon ?? ""
+        property string appName: notification?.appName ?? receivedSnapshot?.appName ?? ""
+        property string body: notification?.body ?? receivedSnapshot?.body ?? ""
+        property string image: notification?.image ?? receivedSnapshot?.image ?? ""
+        property string summary: notification?.summary ?? receivedSnapshot?.summary ?? ""
         property double time
-        property string urgency: notification?.urgency.toString() ?? "normal"
+        property string urgency: notification?.urgency.toString() ?? receivedSnapshot?.urgency ?? "normal"
         property Timer timer
+        property bool unread: false
+        property var receivedSnapshot
 
         onNotificationChanged: {
-            if (notification === null) {
+            if (notification === null)
                 root.discardNotification(notificationId);
-            }
         }
+    }
+
+    function persistentImage(source) {
+        return source && !source.startsWith("image://qsimage/") ? source : "";
     }
 
     function notifToJSON(notif) {
         return {
             "notificationId": notif.notificationId,
             "actions": notif.actions,
-            "appIcon": notif.appIcon,
+            "appIcon": persistentImage(notif.appIcon),
             "appName": notif.appName,
             "body": notif.body,
-            "image": notif.image,
+            "image": persistentImage(notif.image),
             "summary": notif.summary,
             "time": notif.time,
             "urgency": notif.urgency,
@@ -67,19 +72,31 @@ Singleton {
             const index = root.list.findIndex((notif) => notif.notificationId === notificationId);
             const notifObject = root.list[index];
             print("[Notifications] Notification timer triggered for ID: " + notificationId + ", transient: " + notifObject?.isTransient);
-            if (notifObject.isTransient) root.discardNotification(notificationId);
-            else root.timeoutNotification(notificationId);
-            destroy()
+            if (notifObject?.isTransient) {
+                root.discardNotification(notificationId);
+            } else {
+                root.timeoutNotification(notificationId);
+                destroy();
+            }
         }
     }
 
     property bool silent: false
-    property int unread: 0
+    readonly property int unread: list.filter(notif => notif.unread).length
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
+    property var archive: []
+    readonly property int retentionMs: 24 * 60 * 60 * 1000
+    property bool storageReady: false
+
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        onTriggered: root.archiveExpired()
+    }
     property var popupList: list.filter((notif) => notif.popup);
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
-    property var latestTimeForApp: ({})
     Component {
         id: notifComponent
         Notif {}
@@ -89,23 +106,10 @@ Singleton {
         NotifTimer {}
     }
 
-    function stringifyList(list) {
-        return JSON.stringify(list.map((notif) => notifToJSON(notif)), null, 2);
-    }
-    
-    onListChanged: {
-        // Update latest time for each app
-        root.list.forEach((notif) => {
-            if (!root.latestTimeForApp[notif.appName] || notif.time > root.latestTimeForApp[notif.appName]) {
-                root.latestTimeForApp[notif.appName] = Math.max(root.latestTimeForApp[notif.appName] || 0, notif.time);
-            }
-        });
-        // Remove apps that no longer have notifications
-        Object.keys(root.latestTimeForApp).forEach((appName) => {
-            if (!root.list.some((notif) => notif.appName === appName)) {
-                delete root.latestTimeForApp[appName];
-            }
-        });
+    function save() {
+        if (!storageReady) return;
+        const active = list.filter(notif => !notif.isTransient).map(notifToJSON);
+        notifFileView.setText(JSON.stringify([...active, ...archive]));
     }
 
     function appNameListForGroups(groups) {
@@ -116,19 +120,19 @@ Singleton {
     }
 
     function groupsForList(list) {
-        const groups = {};
+        const groups = Object.create(null);
         list.forEach((notif) => {
             if (!groups[notif.appName]) {
                 groups[notif.appName] = {
-                    appName: notif.appName,
-                    appIcon: notif.appIcon,
+                    appName: notif.appName ?? "",
+                    appIcon: root.persistentImage(notif.appIcon),
                     notifications: [],
                     time: 0
                 };
             }
             groups[notif.appName].notifications.push(notif);
             // Always set to the latest time in the group
-            groups[notif.appName].time = latestTimeForApp[notif.appName] || notif.time;
+            groups[notif.appName].time = Math.max(groups[notif.appName].time, notif.time);
         });
         return groups;
     }
@@ -166,7 +170,8 @@ Singleton {
                 "notification": notification,
                 "time": Date.now(),
             });
-			root.list = [...root.list, newNotifObject];
+            newNotifObject.receivedSnapshot = Object.assign(root.notifToJSON(newNotifObject), { transient: newNotifObject.isTransient });
+            root.list = [...root.list, newNotifObject];
 
             // Popup
             if (!root.popupInhibited) {
@@ -177,47 +182,61 @@ Singleton {
                         "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
                     });
                 }
-                root.unread++;
+                newNotifObject.unread = true;
             }
             root.notify(newNotifObject);
             // console.log(notifToString(newNotifObject));
-            notifFileView.setText(stringifyList(root.list));
+            root.save();
         }
     }
 
     function markAllRead() {
-        root.unread = 0;
+        list.forEach(notif => notif.unread = false);
+    }
+
+    function retire(notifications) {
+        if (!notifications.length) return;
+        const ids = new Set(notifications.map(notif => notif.notificationId));
+        const archived = notifications.filter(notif => !(notif.receivedSnapshot?.transient ?? notif.isTransient))
+            .map(notif => {
+                const snapshot = !notif.notification && notif.receivedSnapshot ? notif.receivedSnapshot : notifToJSON(notif);
+                return Object.assign({}, snapshot, { actions: [], archived: true });
+            });
+
+        list = list.filter(notif => !ids.has(notif.notificationId));
+        archive = [...archived, ...archive].sort((a, b) => b.time - a.time);
+        save();
+
+        for (const notif of notifications) {
+            notif.timer?.destroy();
+            notif.notification?.dismiss();
+            // List delegates still read the wrapper while their removal animates.
+            notif.destroy(1000);
+        }
+    }
+
+    function archiveExpired(now = Date.now()) {
+        const expired = list.filter(notif => now - notif.time >= retentionMs);
+        retire(expired);
+        expired.forEach(notif => root.discard(notif.notificationId));
     }
 
     function discardNotification(id) {
-        console.log("[Notifications] Discarding notification with ID: " + id);
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
-        if (index !== -1) {
-            root.list.splice(index, 1);
-            notifFileView.setText(stringifyList(root.list));
-            triggerListChange()
-        }
-        if (notifServerIndex !== -1) {
-            notifServer.trackedNotifications.values[notifServerIndex].dismiss()
-        }
-        root.discard(id); // Emit signal
+        const notif = list.find(entry => entry.notificationId === id);
+        if (!notif) return;
+        retire([notif]);
+        root.discard(id);
     }
 
     function discardAllNotifications() {
-        root.list = []
-        triggerListChange()
-        notifFileView.setText(stringifyList(root.list));
-        notifServer.trackedNotifications.values.forEach((notif) => {
-            notif.dismiss()
-        })
+        retire(list.slice());
         root.discardAll();
     }
 
     function cancelTimeout(id) {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         if (root.list[index] != null)
-            root.list[index].timer.stop();
+            root.list[index].timer?.stop();
     }
 
     function timeoutNotification(id) {
@@ -244,7 +263,7 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             // console.log("Action found: " + JSON.stringify(action));
-            action.invoke()
+            action?.invoke()
         } 
         else {
             console.log("Notification not found in server: " + id)
@@ -252,54 +271,51 @@ Singleton {
         root.discardNotification(id);
     }
 
-    function triggerListChange() {
-        root.list = root.list.slice(0)
-    }
-
-    function refresh() {
-        notifFileView.reload()
-    }
-
-    Component.onCompleted: {
-        refresh()
-    }
-
     FileView {
         id: notifFileView
-        path: Qt.resolvedUrl(filePath)
-        onLoaded: {
-            const fileContents = notifFileView.text()
-            root.list = JSON.parse(fileContents).map((notif) => {
-                return notifComponent.createObject(root, {
-                    "notificationId": notif.notificationId,
-                    "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
-                    "appIcon": notif.appIcon,
-                    "appName": notif.appName,
-                    "body": notif.body,
-                    "image": notif.image,
-                    "summary": notif.summary,
-                    "time": notif.time,
-                    "urgency": notif.urgency,
-                });
-            });
-            // Find largest notificationId
-            let maxId = 0
-            root.list.forEach((notif) => {
-                maxId = Math.max(maxId, notif.notificationId)
-            })
+        path: Qt.resolvedUrl(root.filePath)
+        blockLoading: true
+        atomicWrites: true
 
-            console.log("[Notifications] File loaded")
-            root.idOffset = maxId
-            root.initDone()
+        onLoaded: {
+            if (root.storageReady) return;
+            let stored;
+            try {
+                stored = JSON.parse(text());
+                if (!Array.isArray(stored)) throw new Error("Expected an array");
+            } catch (error) {
+                console.warn("[Notifications] Could not read history:", error);
+                return;
+            }
+
+            root.archive = stored.filter(notif => notif.archived).sort((a, b) => b.time - a.time);
+            root.list = stored.filter(notif => !notif.archived).map(notif =>
+                notifComponent.createObject(root, {
+                    notificationId: notif.notificationId,
+                    actions: [],
+                    appIcon: root.persistentImage(notif.appIcon),
+                    appName: notif.appName ?? "",
+                    body: notif.body ?? "",
+                    image: root.persistentImage(notif.image),
+                    summary: notif.summary ?? "",
+                    time: notif.time,
+                    urgency: notif.urgency
+                }));
+            root.idOffset = stored.reduce((max, notif) => Math.max(max, notif.notificationId), 0);
+            root.storageReady = true;
+            root.archiveExpired();
+            root.initDone();
         }
-        onLoadFailed: (error) => {
-            if(error == FileViewError.FileNotFound) {
-                console.log("[Notifications] File not found, creating new file.")
-                root.list = []
-                notifFileView.setText(stringifyList(root.list));
+
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) {
+                root.storageReady = true;
+                root.initDone();
             } else {
-                console.log("[Notifications] Error loading file: " + error)
+                console.warn("[Notifications] Error loading history:", error);
             }
         }
     }
+
+    Component.onCompleted: notifFileView.text()
 }

@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+
 import qs
 import qs.services
 import qs.modules.common
@@ -6,56 +7,108 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.Pipewire
 
 WindowDialog {
     id: root
     property bool isSink: true
     property bool showDeviceTabs: false
-    backgroundHeight: 600
+    property bool outputSelected: isSink
+    property var runOnDesktop: null
 
-    WindowDialogTitle {
-        text: root.showDeviceTabs ? "Микшер" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
-    }
+    backgroundWidth: Math.min(width - 16, showDeviceTabs ? 550 : 350)
+    backgroundHeight: Math.min(height - 16, showDeviceTabs ? 470 : 520)
+    backgroundAnimationMovementDistance: 14
 
-    WindowDialogSeparator {
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    Loader {
-        id: deviceTabs
-        active: root.showDeviceTabs
-        visible: active
+    RowLayout {
         Layout.fillWidth: true
-        sourceComponent: SecondaryTabBar {
-            currentIndex: root.isSink ? 0 : 1
-            SecondaryTabButton { buttonIcon: "media_output"; buttonText: Translation.tr("Output") }
-            SecondaryTabButton { buttonIcon: "mic"; buttonText: Translation.tr("Input") }
+        spacing: 10
+
+        MaterialSymbol {
+            text: "instant_mix"
+            iconSize: 24
+            color: Appearance.colors.colPrimary
+        }
+        StyledText {
+            Layout.fillWidth: true
+            text: root.showDeviceTabs ? "Микшер" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
+            font.pixelSize: 22
+            font.weight: Font.DemiBold
+        }
+        RippleButton {
+            implicitWidth: 34
+            implicitHeight: 34
+            buttonRadius: height / 2
+            colBackground: Appearance.colors.colLayer2
+            Accessible.name: Translation.tr("Done")
+            onClicked: root.dismiss()
+
+            contentItem: MaterialSymbol {
+                text: "close"
+                iconSize: 20
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+    }
+
+    RowLayout {
+        visible: root.showDeviceTabs
+        Layout.fillWidth: true
+        spacing: 6
+
+        Repeater {
+            model: 2
+            RippleButton {
+                id: tab
+                required property int index
+                readonly property string label: index === 0 ? "Вывод" : "Ввод"
+                readonly property string symbol: index === 0 ? "speaker" : "mic"
+                toggled: root.outputSelected === (index === 0)
+                onClicked: root.outputSelected = index === 0
+                Layout.fillWidth: true
+                implicitHeight: 38
+                buttonRadius: 11
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                Accessible.name: label
+
+                contentItem: RowLayout {
+                    spacing: 7
+
+                    Item { Layout.fillWidth: true }
+                    MaterialSymbol {
+                        text: tab.symbol
+                        iconSize: 18
+                        color: tab.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
+                    }
+                    StyledText {
+                        text: tab.label
+                        font.weight: Font.DemiBold
+                        color: tab.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+            }
         }
     }
 
     VolumeDialogContent {
-        isSink: deviceTabs.item ? deviceTabs.item.currentIndex === 0 : root.isSink
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        isSink: root.outputSelected
     }
 
-    WindowDialogButtonRow {
-        DialogButton {
-            buttonText: Translation.tr("Details")
-            onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.volumeMixer}`]);
-                GlobalStates.sidebarRightOpen = false;
-            }
-        }
-
-        Item {
-            Layout.fillWidth: true
-        }
-
-        DialogButton {
-            buttonText: Translation.tr("Done")
-            onClicked: root.dismiss()
+    DialogButton {
+        Layout.alignment: Qt.AlignRight
+        buttonText: root.showDeviceTabs ? "Дополнительные настройки" : Translation.tr("Details")
+        onClicked: {
+            const openMixer = () => Quickshell.execDetached(["bash", "-c", Config.options.apps.volumeMixer]);
+            if (root.runOnDesktop) root.runOnDesktop(openMixer);
+            else openMixer();
+            root.dismiss();
+            GlobalStates.sidebarRightOpen = false;
         }
     }
+
 }

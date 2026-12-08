@@ -1,0 +1,99 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import qs.modules.common
+import qs.modules.common.widgets
+
+Rectangle {
+    id: metric
+    required property string label
+    required property string unit
+    required property string symbol
+    required property var reading
+    required property list<real> history
+    property string detail: ""
+    property color accent: Appearance.colors.colPrimary
+    property real displayedReading: reading ?? 0
+    Behavior on displayedReading { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+
+    Layout.fillWidth: true
+    Layout.fillHeight: true
+    Layout.minimumHeight: 60
+    radius: 13
+    color: Appearance.colors.colLayer1
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 8
+        spacing: 3
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 5
+
+            MaterialSymbol {
+                text: metric.symbol
+                iconSize: 17
+                color: metric.accent
+            }
+            StyledText {
+                Layout.fillWidth: true
+                text: metric.label
+                color: Appearance.colors.colOnLayer1
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+            StyledText {
+                text: metric.reading === null ? "—" : Math.round(metric.displayedReading)
+                color: metric.accent
+                font.pixelSize: 19
+                font.weight: Font.DemiBold
+            }
+            StyledText {
+                visible: metric.reading !== null
+                text: metric.unit
+                font.pixelSize: 10
+                color: Appearance.colors.colSubtext
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 12
+            visible: metric.reading !== null
+
+            Repeater {
+                model: [0.35, 0.7]
+                Rectangle {
+                    required property real modelData
+                    y: parent.height * modelData
+                    width: parent.width
+                    height: 1
+                    color: Appearance.colors.colLayer2
+                }
+            }
+
+            Graph {
+                anchors.fill: parent
+                values: metric.history
+                points: 30
+                alignment: Graph.Alignment.Right
+                color: metric.accent
+                fillOpacity: 0.19
+            }
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.fillHeight: metric.reading === null
+            visible: text.length > 0
+            text: metric.reading === null ? "Датчик недоступен" : metric.detail
+            color: Appearance.colors.colSubtext
+            font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+    }
+}

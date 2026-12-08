@@ -8,17 +8,8 @@ import qs.modules.common.widgets
 
 DashboardTile {
     id: tile
-
     title: "Ресурсы"
     symbol: "memory"
-
-    function temperature(value): string {
-        return value === null ? "—" : Math.round(value) + " °C";
-    }
-
-    function fanSpeed(value, reference): string {
-        return value === null ? "—" : value + " / " + reference;
-    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -27,135 +18,75 @@ DashboardTile {
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredHeight: 103
             spacing: 7
 
-            ResourceHistory {
-                name: "CPU"
-                value: Math.round(ResourceUsage.cpuUsage * 100) + "%"
-                detail: "Температура " + tile.temperature(ResourceUsage.cpuTemperature)
-                samples: ResourceUsage.cpuUsageHistory
+            ResourceMetric {
+                label: "Нагрузка CPU"
+                unit: "%"
+                symbol: "developer_board"
+                reading: ResourceUsage.cpuUsage * 100
+                history: ResourceUsage.cpuUsageHistory
             }
-
-            ResourceHistory {
-                name: "ОЗУ"
-                value: Math.round(ResourceUsage.memoryUsedPercentage * 100) + "%"
-                detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed) + " из "
-                      + ResourceUsage.kbToGbString(ResourceUsage.memoryTotal) + " · Свободно "
-                      + ResourceUsage.kbToGbString(ResourceUsage.memoryFree)
-                samples: ResourceUsage.memoryUsageHistory
-            }
-
-            ResourceHistory {
-                name: "Swap"
-                visible: ResourceUsage.swapTotal > 0
-                value: ResourceUsage.swapTotal > 0 ? Math.round(ResourceUsage.swapUsedPercentage * 100) + "%" : "—"
-                detail: ResourceUsage.swapTotal > 0
-                    ? ResourceUsage.kbToGbString(ResourceUsage.swapUsed) + " из "
-                        + ResourceUsage.kbToGbString(ResourceUsage.swapTotal) + " · Свободно "
-                        + ResourceUsage.kbToGbString(ResourceUsage.swapFree)
-                    : "Не настроен"
-                samples: ResourceUsage.swapUsageHistory
+            ResourceMetric {
+                label: "Оперативная память"
+                unit: "%"
+                symbol: "memory"
+                reading: ResourceUsage.memoryUsedPercentage * 100
+                history: ResourceUsage.memoryUsageHistory
+                detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed) + " из " + ResourceUsage.kbToGbString(ResourceUsage.memoryTotal)
             }
         }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: cooling.implicitHeight + 10
-            radius: 11
-            color: Appearance.colors.colLayer1
-
-            ColumnLayout {
-                id: cooling
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: parent.verticalCenter
-                    leftMargin: 9
-                    rightMargin: 9
-                }
-                spacing: 3
-
-                StatLine {
-                    visible: ResourceUsage.swapTotal <= 0
-                    label: "Swap"
-                    value: "Не настроен"
-                }
-                StatLine {
-                    label: "Температура GPU"
-                    value: tile.temperature(ResourceUsage.gpuTemperature)
-                }
-                StatLine {
-                    label: "Кулеры · об/мин"
-                    value: tile.fanSpeed(ResourceUsage.fan1Rpm, ResourceUsage.fan1ReferenceRpm)
-                         + "  ·  " + tile.fanSpeed(ResourceUsage.fan2Rpm, ResourceUsage.fan2ReferenceRpm)
-                }
-            }
-        }
-    }
-
-    component StatLine: RowLayout {
-        id: stat
-        required property string label
-        required property string value
-
-        Layout.fillWidth: true
-        spacing: 6
 
         StyledText {
-            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            text: "Температуры и охлаждение"
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
             color: Appearance.colors.colSubtext
-            text: stat.label
-            font.pixelSize: 12
-            elide: Text.ElideRight
         }
 
-        StyledText {
-            color: Appearance.colors.colOnLayer1
-            text: stat.value
-            font.pixelSize: 12
-            elide: Text.ElideRight
-        }
-    }
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: 190
+            columns: 2
+            uniformCellWidths: true
+            uniformCellHeights: true
+            rowSpacing: 7
+            columnSpacing: 7
 
-    component ResourceHistory: Rectangle {
-        id: metric
-        required property string name
-        required property string value
-        required property string detail
-        required property list<real> samples
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: 63
-        radius: 11
-        color: Appearance.colors.colLayer1
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 8
-            spacing: 3
-
-            StatLine {
-                label: metric.name
-                value: metric.value
+            ResourceMetric {
+                label: "Процессор"
+                unit: "°C"
+                symbol: "thermostat"
+                reading: ResourceUsage.cpuTemperature
+                history: ResourceUsage.cpuTemperatureHistory
+                accent: Appearance.m3colors.m3tertiary
             }
-
-            Graph {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: 12
-                values: metric.samples
-                points: ResourceUsage.historyLength
-                alignment: Graph.Alignment.Right
-                fillOpacity: 0.14
+            ResourceMetric {
+                label: "Видеокарта"
+                unit: "°C"
+                symbol: "thermostat"
+                reading: ResourceUsage.gpuTemperature
+                history: ResourceUsage.gpuTemperatureHistory
+                accent: Appearance.m3colors.m3tertiary
             }
-
-            StyledText {
-                Layout.fillWidth: true
-                text: metric.detail
-                color: Appearance.colors.colSubtext
-                font.pixelSize: 11
-                elide: Text.ElideRight
+            ResourceMetric {
+                label: "Вентилятор 1"
+                unit: "об/мин"
+                symbol: "mode_fan"
+                reading: ResourceUsage.fan1Rpm
+                history: ResourceUsage.fan1History
+                accent: Appearance.m3colors.m3secondary
+            }
+            ResourceMetric {
+                label: "Вентилятор 2"
+                unit: "об/мин"
+                symbol: "mode_fan"
+                reading: ResourceUsage.fan2Rpm
+                history: ResourceUsage.fan2History
+                accent: Appearance.m3colors.m3secondary
             }
         }
     }
