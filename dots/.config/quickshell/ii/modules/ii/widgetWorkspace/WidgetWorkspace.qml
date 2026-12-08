@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
@@ -10,8 +9,6 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.ii.overlay
-import qs.modules.ii.overlay.recorder
 import qs.modules.ii.sidebarLeft
 
 Variants {
@@ -149,22 +146,6 @@ Variants {
                         ResourcesTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.preferredHeight: 410
-                        }
-
-                        DashboardTile {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 98
-                            title: "Захват экрана"
-                            symbol: "screenshot_monitor"
-
-                            Recorder {
-                                anchors.fill: parent
-                                embedded: true
-                                monitorRecording: panel.onWidgets
-                                modelData: OverlayContext.availableWidgets.find(widget => widget.identifier === "recorder")
-                                runOnDesktop: action => panel.runOnDesktop(action)
-                            }
                         }
                     }
 

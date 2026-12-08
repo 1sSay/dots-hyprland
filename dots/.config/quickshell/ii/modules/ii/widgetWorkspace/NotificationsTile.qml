@@ -34,6 +34,12 @@ DashboardTile {
                 onClicked: tile.showingArchive = true
             }
             DashboardAction {
+                symbol: Notifications.silent ? "notifications_paused" : "notifications"
+                label: Notifications.silent ? "Выключить режим «Не беспокоить»" : "Включить режим «Не беспокоить»"
+                toggled: Notifications.silent
+                onClicked: Notifications.silent = !Notifications.silent
+            }
+            DashboardAction {
                 symbol: "move_to_inbox"
                 label: "Перенести текущие в архив"
                 visible: !tile.showingArchive

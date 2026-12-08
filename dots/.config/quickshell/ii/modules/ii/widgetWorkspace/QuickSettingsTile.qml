@@ -8,6 +8,8 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.models.quickToggles
 import qs.modules.common.widgets
+import qs.modules.ii.overlay
+import qs.modules.ii.overlay.recorder
 import qs.modules.ii.sidebarRight
 
 DashboardTile {
@@ -19,22 +21,66 @@ DashboardTile {
     required property bool dashboardOpen
     required property var runOnDesktop
 
-    readonly property bool dialogOpen: dialogHost.dialogOpen
+    property bool captureOpen: false
+    readonly property bool dialogOpen: dialogHost.dialogOpen || captureOpen
 
-    onDashboardOpenChanged: if (!dashboardOpen) dialogHost.closeDialogs()
+    onDashboardOpenChanged: {
+        if (dashboardOpen) return;
+        captureOpen = false;
+        dialogHost.closeDialogs();
+    }
 
     NetworkToggle { id: network }
     BluetoothToggle { id: bluetooth }
     NightLightToggle { id: nightLight }
-    QuickToggleModel {
-        id: quiet
-        name: "Не беспокоить"
-        icon: toggled ? "notifications_paused" : "notifications"
-        toggled: Notifications.silent
-        mainAction: () => Notifications.silent = !Notifications.silent
-    }
     DarkModeToggle { id: appearance }
     IdleInhibitorToggle { id: idle }
+
+    QuickToggleModel {
+        id: capture
+        name: "Захват экрана"
+        icon: "screenshot_monitor"
+        mainAction: () => tile.captureOpen = true
+    }
+
+    Loader {
+        parent: tile.dialogParent
+        anchors.fill: parent
+        z: 10
+        active: tile.captureOpen
+        onLoaded: item.forceActiveFocus()
+
+        sourceComponent: WindowDialog {
+            show: true
+            backgroundWidth: Math.min(width - 16, 344)
+            backgroundHeight: 154
+            backgroundAnimationMovementDistance: 14
+            onDismiss: tile.captureOpen = false
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                WindowDialogTitle {
+                    Layout.fillWidth: true
+                    text: capture.name
+                }
+                DashboardAction {
+                    symbol: "close"
+                    label: "Закрыть"
+                    onClicked: tile.captureOpen = false
+                }
+            }
+
+            Recorder {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 50
+                embedded: true
+                monitorRecording: tile.captureOpen
+                modelData: OverlayContext.availableWidgets.find(widget => widget.identifier === "recorder")
+                runOnDesktop: action => tile.runOnDesktop(action)
+            }
+        }
+    }
 
     SidebarRightContent {
         id: dialogHost
@@ -77,17 +123,17 @@ DashboardTile {
                 menu: () => dialogHost.showNightLightDialog = true
             }
             Setting {
-                model: quiet
-                label: "Не беспокоить"
-                detail: quiet.toggled ? "Уведомления без звука" : "Уведомления включены"
-            }
-            Setting {
                 model: appearance
                 label: "Тёмная тема"
             }
             Setting {
                 model: idle
                 label: "Без сна"
+            }
+            Setting {
+                model: capture
+                label: capture.name
+                detail: "Снимки и запись"
             }
         }
 
