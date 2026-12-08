@@ -9,6 +9,7 @@ import QtQuick.Layouts
 Item {
     id: root
     property bool historyOpen: false
+    property bool compact: false
     Component.onCompleted: Codex.connect()
     onActiveFocusChanged: if (activeFocus) input.forceActiveFocus()
 
@@ -50,8 +51,8 @@ Item {
             StyledListView {
                 id: messages
                 anchors.fill: parent
-                spacing: 10
-                topMargin: 50
+                spacing: root.compact ? 7 : 10
+                topMargin: root.compact ? 0 : 50
                 popin: false
                 add: null
                 model: Codex.messages
@@ -65,29 +66,29 @@ Item {
                     width: messages.width
                     implicitHeight: body.implicitHeight + 14
                     radius: Appearance.rounding.normal
-                    color: Appearance.colors.colLayer1
+                    color: root.compact && message.role === "user" ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer1
                     ColumnLayout {
                         id: body
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 7 }
                         spacing: 3
                         Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: 46
+                            implicitHeight: root.compact ? 23 : 46
                             radius: Appearance.rounding.small
-                            color: Appearance.colors.colSecondaryContainer
+                            color: root.compact ? "transparent" : Appearance.colors.colSecondaryContainer
                             RowLayout {
-                                anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
-                                spacing: 12
+                                anchors { fill: parent; leftMargin: root.compact ? 2 : 14; rightMargin: 10 }
+                                spacing: root.compact ? 5 : 12
                                 MaterialSymbol {
                                     text: message.role === "user" ? "person" : message.role === "tool" ? "computer" : "terminal"
-                                    iconSize: Appearance.font.pixelSize.larger
-                                    color: Appearance.m3colors.m3onSecondaryContainer
+                                    iconSize: root.compact ? 16 : Appearance.font.pixelSize.larger
+                                    color: root.compact && message.role !== "user" ? Appearance.colors.colSubtext : Appearance.m3colors.m3onSecondaryContainer
                                 }
                                 StyledText {
                                     Layout.fillWidth: true
                                     text: message.role === "user" ? SystemInfo.username : message.role === "tool" ? Translation.tr("Action") : "Codex"
-                                    font.pixelSize: Appearance.font.pixelSize.normal
-                                    color: Appearance.m3colors.m3onSecondaryContainer
+                                    font.pixelSize: root.compact ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.normal
+                                    color: root.compact && message.role !== "user" ? Appearance.colors.colSubtext : Appearance.m3colors.m3onSecondaryContainer
                                 }
                             }
                         }
@@ -98,7 +99,7 @@ Item {
                             wrapMode: TextEdit.Wrap
                             textFormat: message.role === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
                             text: message.text
-                            color: Appearance.colors.colOnLayer1
+                            color: root.compact && message.role === "user" ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
                             font.family: Appearance.font.family.reading
                             font.hintingPreference: Font.PreferNoHinting
                             background: null
@@ -108,6 +109,7 @@ Item {
                 }
             }
             Rectangle {
+                visible: !root.compact
                 anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 4 }
                 implicitWidth: statusRow.implicitWidth + 20
                 implicitHeight: 38
@@ -127,7 +129,7 @@ Item {
             PagePlaceholder {
                 shown: Codex.messages.count === 0
                 icon: "terminal"
-                title: "Codex"
+                title: root.compact ? "" : "Codex"
                 description: Translation.tr("How can I help you?\nShift+Enter for a new line")
                 descriptionHorizontalAlignment: Text.AlignHCenter
             }

@@ -28,23 +28,33 @@ Item {
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
     property bool editMode: false
+    property bool controlsOnly: false
+    property Item dialogParent: root
+    property var runOnDesktop: null
+
+    function closeDialogs() {
+        showWifiDialog = false;
+        showBluetoothDialog = false;
+        showAudioOutputDialog = false;
+        showAudioInputDialog = false;
+        showNightLightDialog = false;
+    }
+
+    onVisibleChanged: if (!visible) closeDialogs()
 
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
-            if (!GlobalStates.sidebarRightOpen) {
-                root.showWifiDialog = false;
-                root.showBluetoothDialog = false;
-                root.showAudioOutputDialog = false;
-                root.showAudioInputDialog = false;
-            }
+            if (!root.controlsOnly && !GlobalStates.sidebarRightOpen) root.closeDialogs();
         }
     }
 
-    implicitHeight: sidebarRightBackground.implicitHeight
+    readonly property real controlsHeight: controlLayout.implicitHeight + 2 * sidebarPadding
+    implicitHeight: controlsOnly ? controlsHeight : sidebarRightBackground.implicitHeight
     implicitWidth: sidebarRightBackground.implicitWidth
 
     StyledRectangularShadow {
+        visible: !root.controlsOnly
         target: sidebarRightBackground
     }
     Rectangle {
@@ -53,12 +63,13 @@ Item {
         anchors.fill: parent
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-        color: Appearance.colors.colLayer0
-        border.width: 1
+        color: root.controlsOnly ? "transparent" : Appearance.colors.colLayer0
+        border.width: root.controlsOnly ? 0 : 1
         border.color: Appearance.colors.colLayer0Border
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
         ColumnLayout {
+            id: controlLayout
             anchors.fill: parent
             anchors.margins: sidebarPadding
             spacing: sidebarPadding
@@ -77,7 +88,7 @@ Item {
                 visible: active
                 active: {
                     const configQuickSliders = Config.options.sidebar.quickSliders
-                    if (!configQuickSliders.enable) return false
+                    if (root.controlsOnly || !configQuickSliders.enable) return false
                     if (!configQuickSliders.showMic && !configQuickSliders.showVolume && !configQuickSliders.showBrightness) return false;
                     return true;
                 }
@@ -96,17 +107,27 @@ Item {
                 }
             }
 
-            CenterWidgetGroup {
+            Loader {
+                active: !root.controlsOnly
+                visible: active
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: true
                 Layout.fillWidth: true
+                sourceComponent: CenterWidgetGroup {}
             }
 
-            BottomWidgetGroup {
+            Loader {
+                active: !root.controlsOnly
+                visible: active
                 Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: false
                 Layout.fillWidth: true
-                Layout.preferredHeight: implicitHeight
+                Layout.preferredHeight: item?.implicitHeight ?? 0
+                sourceComponent: BottomWidgetGroup {}
+            }
+
+            Item {
+                visible: root.controlsOnly
+                Layout.fillHeight: true
             }
         }
     }
@@ -158,7 +179,12 @@ Item {
         required property string shownPropertyString
         property alias dialog: toggleDialogLoader.sourceComponent
         readonly property bool shown: root[shownPropertyString]
-        anchors.fill: parent
+        parent: root.dialogParent
+        anchors.fill: root.controlsOnly ? undefined : parent
+        anchors.centerIn: root.controlsOnly ? parent : undefined
+        width: root.controlsOnly ? Math.min(parent.width, 440) : parent.width
+        height: root.controlsOnly ? Math.min(parent.height, 540) : parent.height
+        z: 10
 
         onShownChanged: if (shown) toggleDialogLoader.active = true;
         active: shown
@@ -280,7 +306,9 @@ Item {
                 buttonIcon: "settings"
                 onClicked: {
                     GlobalStates.sidebarRightOpen = false;
-                    Quickshell.execDetached(["qs", "-p", root.settingsQmlPath]);
+                    const openSettings = () => Quickshell.execDetached(["qs", "-p", root.settingsQmlPath]);
+                    if (root.runOnDesktop) root.runOnDesktop(openSettings);
+                    else openSettings();
                 }
                 StyledToolTip {
                     text: Translation.tr("Settings")
@@ -290,7 +318,8 @@ Item {
                 toggled: false
                 buttonIcon: "power_settings_new"
                 onClicked: {
-                    GlobalStates.sessionOpen = true;
+                    if (root.runOnDesktop) root.runOnDesktop(() => GlobalStates.sessionOpen = true);
+                    else GlobalStates.sessionOpen = true;
                 }
                 StyledToolTip {
                     text: Translation.tr("Session")

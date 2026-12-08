@@ -38,7 +38,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showBrightness
+            active: Config.options.sidebar.quickSliders.showBrightness && !!root.brightnessMonitor
             sourceComponent: QuickSlider {
                 materialSymbol: "light_mode"
                 secondaryMaterialSymbol: "wb_twilight"
@@ -69,7 +69,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showVolume
+            active: Config.options.sidebar.quickSliders.showVolume && !!Audio.sink?.audio
             sourceComponent: QuickSlider {
                 materialSymbol: "volume_up"
                 value: Audio.sink.audio.volume
@@ -85,7 +85,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showMic
+            active: Config.options.sidebar.quickSliders.showMic && !!Audio.source?.audio
             sourceComponent: QuickSlider {
                 materialSymbol: "mic"
                 value: Audio.source.audio.volume

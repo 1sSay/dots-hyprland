@@ -9,6 +9,7 @@
 import "modules/common"
 import "services"
 import "panelFamilies"
+import "modules/ii/widgetWorkspace"
 
 import QtQuick
 import QtQuick.Window
@@ -21,6 +22,10 @@ ShellRoot {
 
     // Stuff for every panel family
     ReloadPopup {}
+    LazyLoader {
+        active: Config.ready
+        component: WidgetWorkspace {}
+    }
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()

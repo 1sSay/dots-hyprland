@@ -3,8 +3,10 @@ local last_desktop = {}
 
 hl.workspace_rule({
     workspace = tostring(widget_workspace),
-    on_created_empty = "qs -n -c widgets",
+    animation = "fade",
 })
+
+hl.layer_rule({ match = { namespace = "^desktopconfig:widgets$" }, no_anim = true })
 
 local function remember_desktop(workspace)
     if workspace and workspace.monitor and not workspace.special and workspace.id ~= widget_workspace then
@@ -26,8 +28,7 @@ end
 hl.on("window.open", keep_widgets_only)
 hl.on("window.move_to_workspace", keep_widgets_only)
 
-hl.unbind("SUPER + Tab")
-hl.bind("SUPER + Tab", function()
+local function toggle_widgets()
     local current = hl.get_active_workspace()
     if current and current.id == widget_workspace then
         hl.dispatch(hl.dsp.focus({ workspace = "previous_per_monitor" }))
@@ -35,6 +36,11 @@ hl.bind("SUPER + Tab", function()
         remember_desktop(current)
         hl.dispatch(hl.dsp.focus({ workspace = tostring(widget_workspace) }))
     end
-end, { description = "Widgets: Toggle control centre" })
+end
+
+for _, key in ipairs({ "Tab", "N", "M", "G" }) do
+    hl.unbind("SUPER + " .. key)
+    hl.bind("SUPER + " .. key, toggle_widgets, { description = "Widgets: Toggle control centre" })
+end
 hl.bind("SUPER + SHIFT + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"),
     { description = "Shell: Toggle overview" })

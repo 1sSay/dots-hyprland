@@ -12,6 +12,16 @@ StyledOverlayWidget {
     id: root
     minimumWidth: 310
     minimumHeight: 130
+    property var runOnDesktop: null
+
+    function run(action) {
+        if (runOnDesktop) {
+            runOnDesktop(action);
+        } else {
+            GlobalStates.overlayOpen = false;
+            action();
+        }
+    }
 
     contentItem: OverlayBackground {
         id: contentItem
@@ -30,8 +40,7 @@ StyledOverlayWidget {
                     materialSymbol: "screenshot_region"
                     name: "Screenshot region"
                     onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]);
+                        root.run(() => Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]));
                     }
                 }
 
@@ -39,8 +48,7 @@ StyledOverlayWidget {
                     materialSymbol: "photo_camera"
                     name: "Screenshot"
                     onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["bash", "-c", "grim - | wl-copy"]);
+                        root.run(() => Quickshell.execDetached(["bash", "-c", "grim - | wl-copy"]));
                     }
                 }
 
@@ -48,8 +56,7 @@ StyledOverlayWidget {
                     materialSymbol: "screen_record"
                     name: "Record region"
                     onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"]);
+                        root.run(() => Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"]));
                     }
                 }
                 
@@ -57,8 +64,7 @@ StyledOverlayWidget {
                     materialSymbol: "capture"
                     name: "Record screen"
                     onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached([Directories.recordScriptPath, "--fullscreen", "--sound"]);
+                        root.run(() => Quickshell.execDetached([Directories.recordScriptPath, "--fullscreen", "--sound"]));
                     }
                 }
             }
@@ -71,8 +77,7 @@ StyledOverlayWidget {
                 colBackgroundHover: Appearance.colors.colLayer3Hover
                 colRipple: Appearance.colors.colLayer3Active
                 onClicked: {
-                    GlobalStates.overlayOpen = false;
-                    Qt.openUrlExternally(`file://${Config.options.screenRecord.savePath}`);
+                    root.run(() => Qt.openUrlExternally(`file://${Config.options.screenRecord.savePath}`));
                 }
                 contentItem: Row {
                     anchors.centerIn: parent
