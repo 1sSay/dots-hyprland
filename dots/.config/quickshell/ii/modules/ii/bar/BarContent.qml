@@ -130,6 +130,6 @@ Item {
             }
         }
 
-        StyledToolTip { text: root.widgetWorkspace ? "Закрыть центр виджетов" : "Центр виджетов · Super+Tab" }
+        StyledToolTip { text: root.widgetWorkspace ? "Close widgets" : "Widgets · Super+Tab" }
     }
 }

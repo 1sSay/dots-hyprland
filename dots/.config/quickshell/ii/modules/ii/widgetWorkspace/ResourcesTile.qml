@@ -8,7 +8,7 @@ import qs.modules.common.widgets
 
 DashboardTile {
     id: tile
-    title: "Ресурсы"
+    title: "System resources"
     symbol: "memory"
 
     ColumnLayout {
@@ -22,26 +22,26 @@ DashboardTile {
             spacing: 7
 
             ResourceMetric {
-                label: "Нагрузка CPU"
+                label: "CPU usage"
                 unit: "%"
                 symbol: "developer_board"
                 reading: ResourceUsage.cpuUsage * 100
                 history: ResourceUsage.cpuUsageHistory
             }
             ResourceMetric {
-                label: "Оперативная память"
+                label: "Memory"
                 unit: "%"
                 symbol: "memory"
                 reading: ResourceUsage.memoryUsedPercentage * 100
                 history: ResourceUsage.memoryUsageHistory
                 warmAt: 70
-                detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed) + " из " + ResourceUsage.kbToGbString(ResourceUsage.memoryTotal)
+                detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed) + " of " + ResourceUsage.kbToGbString(ResourceUsage.memoryTotal)
             }
         }
 
         StyledText {
             Layout.leftMargin: 4
-            text: "Температуры и охлаждение"
+            text: "Temperatures and cooling"
             font.pixelSize: 12
             font.weight: Font.DemiBold
             color: Appearance.colors.colSubtext
@@ -58,7 +58,7 @@ DashboardTile {
             columnSpacing: 7
 
             ResourceMetric {
-                label: "Процессор"
+                label: "CPU"
                 unit: "°C"
                 symbol: "thermostat"
                 reading: ResourceUsage.cpuTemperature
@@ -68,7 +68,7 @@ DashboardTile {
                 accent: Appearance.m3colors.m3tertiary
             }
             ResourceMetric {
-                label: "Видеокарта"
+                label: "GPU"
                 unit: "°C"
                 symbol: "thermostat"
                 reading: ResourceUsage.gpuTemperature
@@ -78,8 +78,8 @@ DashboardTile {
                 accent: Appearance.m3colors.m3tertiary
             }
             ResourceMetric {
-                label: "Вентилятор 1"
-                unit: "об/мин"
+                label: "Fan 1"
+                unit: "RPM"
                 symbol: "mode_fan"
                 reading: ResourceUsage.fan1Rpm
                 history: ResourceUsage.fan1History
@@ -88,8 +88,8 @@ DashboardTile {
                 accent: Appearance.m3colors.m3secondary
             }
             ResourceMetric {
-                label: "Вентилятор 2"
-                unit: "об/мин"
+                label: "Fan 2"
+                unit: "RPM"
                 symbol: "mode_fan"
                 reading: ResourceUsage.fan2Rpm
                 history: ResourceUsage.fan2History

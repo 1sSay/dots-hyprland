@@ -95,7 +95,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: metric.reading === null
             visible: text.length > 0
-            text: metric.reading === null ? "Датчик недоступен" : metric.detail
+            text: metric.reading === null ? "Sensor unavailable" : metric.detail
             color: Appearance.colors.colSubtext
             font.pixelSize: 11
             elide: Text.ElideRight

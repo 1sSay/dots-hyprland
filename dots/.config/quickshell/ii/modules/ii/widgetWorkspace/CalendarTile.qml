@@ -3,16 +3,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.services
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
 DashboardTile {
     id: tile
-    title: "Календарь"
+    title: "Calendar"
     symbol: "calendar_month"
 
-    readonly property var locale: Qt.locale("ru_RU")
+    readonly property var locale: Qt.locale(Config.options.calendar.locale)
     readonly property date today: DateTime.clock.date
     property int monthOffset: 0
     property int requestedOffset: 0
@@ -93,12 +94,12 @@ DashboardTile {
 
             DashboardAction {
                 symbol: "chevron_left"
-                label: "Предыдущий месяц"
+                label: "Previous month"
                 onClicked: tile.showMonth(tile.requestedOffset - 1)
             }
             DashboardAction {
                 symbol: "chevron_right"
-                label: "Следующий месяц"
+                label: "Next month"
                 onClicked: tile.showMonth(tile.requestedOffset + 1)
             }
         }
@@ -110,15 +111,15 @@ DashboardTile {
             columnSpacing: 2
 
             Repeater {
-                model: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+                model: 7
                 StyledText {
-                    required property string modelData
+                    required property int index
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     color: Appearance.colors.colSubtext
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
-                    text: modelData
+                    text: tile.locale.dayName(index + 1, Locale.ShortFormat)
                 }
             }
         }
@@ -188,7 +189,7 @@ DashboardTile {
             Layout.preferredHeight: 30
             buttonRadius: height / 2
             colBackground: Appearance.colors.colLayer1
-            text: "Сегодня · " + tile.locale.toString(tile.today, "dddd, d MMMM")
+            text: "Today · " + tile.locale.toString(tile.today, "dddd, d MMMM")
             onClicked: tile.showMonth(0)
 
             contentItem: StyledText {

@@ -45,7 +45,7 @@ Item {
             text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ? 
                 root.activeWindow?.title :
                 (root.biggestWindow?.title) ?? (monitor?.activeWorkspace?.id === 11
-                    ? "Виджеты" : `${Translation.tr("Workspace")} ${monitor?.activeWorkspace?.id ?? 1}`)
+                    ? "Widgets" : `${Translation.tr("Workspace")} ${monitor?.activeWorkspace?.id ?? 1}`)
         }
 
     }

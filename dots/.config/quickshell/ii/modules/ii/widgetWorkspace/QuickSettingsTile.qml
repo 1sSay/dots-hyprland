@@ -14,7 +14,7 @@ import qs.modules.ii.sidebarRight
 
 DashboardTile {
     id: tile
-    title: "Быстрые настройки"
+    title: "Quick settings"
     symbol: "instant_mix"
 
     required property Item dialogParent
@@ -38,7 +38,7 @@ DashboardTile {
 
     QuickToggleModel {
         id: capture
-        name: "Захват экрана"
+        name: "Screen capture"
         icon: "screenshot_monitor"
         mainAction: () => tile.captureOpen = true
     }
@@ -64,7 +64,7 @@ DashboardTile {
                 }
                 DashboardAction {
                     symbol: "close"
-                    label: "Закрыть"
+                    label: "Close"
                     onClicked: tile.captureOpen = false
                 }
             }
@@ -104,34 +104,34 @@ DashboardTile {
             Setting {
                 model: network
                 label: "Wi-Fi"
-                detail: network.toggled ? network.statusText : "Выключен"
+                detail: network.toggled ? network.statusText : "Off"
                 menu: () => dialogHost.showWifiDialog = true
             }
             Setting {
                 model: bluetooth
                 label: "Bluetooth"
-                detail: !bluetooth.available ? "Нет адаптера" : !bluetooth.toggled ? "Выключен"
-                        : BluetoothStatus.firstActiveDevice?.name || "Нет подключений"
+                detail: !bluetooth.available ? "No adapter" : !bluetooth.toggled ? "Off"
+                        : BluetoothStatus.firstActiveDevice?.name || "No devices connected"
                 menu: () => dialogHost.showBluetoothDialog = true
             }
             Setting {
                 model: nightLight
-                label: "Ночной свет"
-                detail: nightLight.toggled ? "Включён" : "Выключен"
+                label: "Night light"
+                detail: nightLight.toggled ? "On" : "Off"
                 menu: () => dialogHost.showNightLightDialog = true
             }
             Setting {
                 model: appearance
-                label: "Тёмная тема"
+                label: "Dark mode"
             }
             Setting {
                 model: idle
-                label: "Без сна"
+                label: "Keep awake"
             }
             Setting {
                 model: capture
                 label: capture.name
-                detail: "Снимки и запись"
+                detail: "Screenshots and recording"
             }
         }
 
@@ -148,7 +148,7 @@ DashboardTile {
                 spacing: 4
 
                 StyledText {
-                    text: "Яркость и звук"
+                    text: "Brightness and sound"
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                     color: Appearance.colors.colSubtext
@@ -175,7 +175,7 @@ DashboardTile {
                         buttonRadius: height / 2
                         colBackground: Appearance.colors.colSecondaryContainer
                         colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-                        text: "Микшер"
+                        text: "Audio mixer"
                         onClicked: dialogHost.showAudioOutputDialog = true
 
                         contentItem: RowLayout {
@@ -196,12 +196,12 @@ DashboardTile {
                     }
                     DashboardAction {
                         symbol: "settings"
-                        label: "Настройки Quickshell"
+                        label: "Quickshell settings"
                         onClicked: tile.runOnDesktop(() => Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml")]))
                     }
                     DashboardAction {
                         symbol: "power_settings_new"
-                        label: "Меню сеанса"
+                        label: "Session menu"
                         onClicked: tile.runOnDesktop(() => GlobalStates.sessionOpen = true)
                     }
                 }
@@ -213,7 +213,7 @@ DashboardTile {
         id: setting
         required property QuickToggleModel model
         required property string label
-        property string detail: model.toggled ? "Включено" : "Выключено"
+        property string detail: model.toggled ? "On" : "Off"
         property var menu: null
 
         Layout.fillWidth: true
@@ -277,7 +277,7 @@ DashboardTile {
                 implicitHeight: 28
                 iconSize: 16
                 symbol: "chevron_right"
-                label: "Настроить " + setting.label
+                label: "Configure " + setting.label
                 colBackground: "transparent"
                 colBackgroundHover: setting.model.toggled ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer1Hover
                 onClicked: setting.menu()

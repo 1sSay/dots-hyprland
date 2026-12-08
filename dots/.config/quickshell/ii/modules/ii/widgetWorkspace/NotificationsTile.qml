@@ -9,7 +9,7 @@ import qs.modules.common.widgets
 
 DashboardTile {
     id: tile
-    title: "Уведомления"
+    title: "Notifications"
     symbol: "notifications"
     required property Item dialogParent
     required property bool dashboardOpen
@@ -28,7 +28,7 @@ DashboardTile {
 
             StyledText {
                 Layout.fillWidth: true
-                text: "Текущие · " + Notifications.list.length
+                text: "Current · " + Notifications.list.length
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colSubtext
@@ -36,7 +36,7 @@ DashboardTile {
             }
             RippleButton {
                 id: archiveButton
-                text: "Архив · " + Notifications.archive.length
+                text: "Archive · " + Notifications.archive.length
                 implicitWidth: archiveLabel.implicitWidth + 18
                 implicitHeight: 34
                 buttonRadius: 10
@@ -55,13 +55,13 @@ DashboardTile {
             }
             DashboardAction {
                 symbol: Notifications.silent ? "notifications_paused" : "notifications"
-                label: Notifications.silent ? "Выключить режим «Не беспокоить»" : "Включить режим «Не беспокоить»"
+                label: Notifications.silent ? "Turn off Do Not Disturb" : "Turn on Do Not Disturb"
                 toggled: Notifications.silent
                 onClicked: Notifications.silent = !Notifications.silent
             }
             DashboardAction {
                 symbol: "move_to_inbox"
-                label: "Перенести текущие в архив"
+                label: "Archive current notifications"
                 enabled: Notifications.list.length > 0
                 onClicked: Notifications.discardAllNotifications()
             }
@@ -80,7 +80,7 @@ DashboardTile {
             PagePlaceholder {
                 shown: Notifications.list.length === 0
                 icon: "notifications_none"
-                title: "Нет новых уведомлений"
+                title: "No new notifications"
             }
         }
     }
@@ -101,11 +101,11 @@ DashboardTile {
 
                 WindowDialogTitle {
                     Layout.fillWidth: true
-                    text: "Архив уведомлений"
+                    text: "Notification archive"
                 }
                 DashboardAction {
                     symbol: "close"
-                    label: "Закрыть"
+                    label: "Close"
                     onClicked: tile.archiveOpen = false
                 }
             }
@@ -144,7 +144,7 @@ DashboardTile {
 
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: entry.modelData.appName || "Система"
+                                    text: entry.modelData.appName || "System"
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: Appearance.colors.colPrimary
@@ -182,7 +182,7 @@ DashboardTile {
                 PagePlaceholder {
                     shown: Notifications.archive.length === 0
                     icon: "archive"
-                    title: "Архив пока пуст"
+                    title: "No archived notifications"
                 }
             }
         }

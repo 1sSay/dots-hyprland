@@ -121,7 +121,7 @@ Variants {
                             Item {
                                 StyledText {
                                     anchors.centerIn: parent
-                                    text: "Codex отключён политикой QS"
+                                    text: "Codex is disabled in Quickshell settings"
                                     color: Appearance.colors.colSubtext
                                 }
                             }

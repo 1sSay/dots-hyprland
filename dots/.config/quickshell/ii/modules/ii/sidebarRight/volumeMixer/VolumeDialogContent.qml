@@ -28,7 +28,7 @@ ColumnLayout {
             spacing: 4
 
             StyledText {
-                text: root.isSink ? "Устройство вывода" : "Устройство ввода"
+                text: root.isSink ? "Output device" : "Input device"
                 font.weight: Font.DemiBold
                 font.pixelSize: 12
                 color: Appearance.colors.colSubtext
@@ -58,7 +58,7 @@ ColumnLayout {
                     implicitHeight: 32
                     buttonRadius: height / 2
                     colBackground: Appearance.colors.colLayer2
-                    Accessible.name: root.defaultNode?.audio?.muted ? "Включить звук" : "Отключить звук"
+                    Accessible.name: root.defaultNode?.audio?.muted ? "Unmute" : "Mute"
                     onClicked: {
                         const audio = root.defaultNode?.audio;
                         if (audio) audio.muted = !audio.muted;
@@ -93,7 +93,7 @@ ColumnLayout {
 
     StyledText {
         Layout.topMargin: 3
-        text: root.isSink ? "Звук приложений" : "Микрофон в приложениях"
+        text: root.isSink ? "Application output" : "Application input"
         font.weight: Font.DemiBold
         font.pixelSize: 12
         color: Appearance.colors.colSubtext
@@ -123,7 +123,7 @@ ColumnLayout {
         StyledText {
             anchors.centerIn: parent
             visible: root.appPwNodes.length === 0
-            text: "Нет активных приложений"
+            text: "No active applications"
             color: Appearance.colors.colSubtext
         }
     }

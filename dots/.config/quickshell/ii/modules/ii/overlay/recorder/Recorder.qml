@@ -57,7 +57,7 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: "screenshot_region"
-                    name: root.embedded ? "Снимок области" : "Screenshot region"
+                    name: "Screenshot region"
                     onClicked: {
                         root.run(() => Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]));
                     }
@@ -65,7 +65,7 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: "photo_camera"
-                    name: root.embedded ? "Снимок экрана" : "Screenshot"
+                    name: "Screenshot"
                     onClicked: {
                         root.run(() => Quickshell.execDetached(["bash", "-c", "grim - | wl-copy"]));
                     }
@@ -73,7 +73,7 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: root.embedded && root.recording ? "stop" : "screen_record"
-                    name: root.embedded ? (root.recording ? "Остановить запись" : "Запись области") : "Record region"
+                    name: root.embedded && root.recording ? "Stop recording" : "Record region"
                     recordingActive: root.embedded && root.recording
                     onClicked: {
                         root.run(() => Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"]));
@@ -82,7 +82,7 @@ StyledOverlayWidget {
                 
                 BigRecorderButton {
                     materialSymbol: root.embedded && root.recording ? "stop_circle" : "capture"
-                    name: root.embedded ? (root.recording ? "Остановить запись" : "Запись экрана") : "Record screen"
+                    name: root.embedded && root.recording ? "Stop recording" : "Record screen"
                     recordingActive: root.embedded && root.recording
                     onClicked: {
                         root.run(() => Quickshell.execDetached([Directories.recordScriptPath, "--fullscreen", "--sound"]));

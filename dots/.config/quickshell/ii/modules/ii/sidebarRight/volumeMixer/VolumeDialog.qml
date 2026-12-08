@@ -30,7 +30,7 @@ WindowDialog {
         }
         StyledText {
             Layout.fillWidth: true
-            text: root.showBothDevices ? "Микшер" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
+            text: root.showBothDevices ? "Audio mixer" : root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
             font.pixelSize: 22
             font.weight: Font.DemiBold
         }
@@ -77,7 +77,7 @@ WindowDialog {
 
     DialogButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: root.showBothDevices ? "Дополнительные настройки" : Translation.tr("Details")
+        buttonText: root.showBothDevices ? "Advanced audio settings" : Translation.tr("Details")
         onClicked: {
             const openMixer = () => Quickshell.execDetached(["bash", "-c", Config.options.apps.volumeMixer]);
             if (root.runOnDesktop) root.runOnDesktop(openMixer);

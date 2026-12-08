@@ -16,13 +16,13 @@ ColumnLayout {
     readonly property string status: separator < 0 ? "" : actionText.slice(separator + 3)
     readonly property bool running: status === "inProgress"
     readonly property bool failed: status === "failed" || status === "declined" || status === "interrupted" || status === "cancelled"
-    readonly property string actionLabel: summary.startsWith("fileChange") ? "Правка файлов"
-                                         : summary.startsWith("mcpToolCall") ? "Вызов инструмента"
-                                         : summary.startsWith("webSearch") ? "Поиск в интернете" : "Команда"
+    readonly property string actionLabel: summary.startsWith("fileChange") ? "File changes"
+                                         : summary.startsWith("mcpToolCall") ? "Tool call"
+                                         : summary.startsWith("webSearch") ? "Web search" : "Command"
     readonly property string detail: summary.replace(/^(fileChange|mcpToolCall|webSearch)(:\s*)?/, "")
     readonly property string caption: actionLabel + (detail ? " · " + detail.replace(/\s+/g, " ") : "")
-    readonly property string stateLabel: running ? "Выполняется" : failed ? "Прервано или не выполнено"
-                                        : status === "completed" ? "Готово" : status
+    readonly property string stateLabel: running ? "Running" : failed ? "Failed or interrupted"
+                                        : status === "completed" ? "Done" : status
     readonly property color ink: failed ? Appearance.colors.colOnErrorContainer
                                 : running ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colOnSecondaryContainer
 
