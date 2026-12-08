@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
 import qs.modules.common as C
+import "../functions/WorkspaceSlots.js" as WorkspaceSlots
 
 NestableObject {
     id: root
@@ -14,7 +15,9 @@ NestableObject {
     readonly property bool currentWorkspaceNotFake: activeWindow?.activated ?? false // Active empty workspace = fake. At least, that's how I like to call it.
     readonly property int fakeWorkspace: currentWorkspaceNotFake ? -9999 : activeWorkspace
     readonly property int shownCount: C.Config.options.bar.workspaces.shown
-    readonly property int group: Math.floor((activeWorkspace - 1) / shownCount)
+    readonly property int activeSlot: WorkspaceSlots.slotForId(activeWorkspace)
+    readonly property int group: Math.floor((activeSlot - 1) / shownCount)
+    readonly property int activeIndex: activeWorkspace === WorkspaceSlots.widgetWorkspaceId ? -1 : (activeSlot - 1) % shownCount
     readonly property var specialWorkspace: liveMonitorData?.specialWorkspace
     readonly property string specialWorkspaceName: specialWorkspace?.name.replace("special:", "") ?? "special"
     readonly property bool specialWorkspaceActive: specialWorkspaceName !== ""
@@ -27,7 +30,7 @@ NestableObject {
     })
 
     function getWorkspaceId(group, index) {
-        return group * root.shownCount + index + 1;
+        return WorkspaceSlots.idForSlot(group * root.shownCount + index + 1);
     }
     function getWorkspaceIdAt(index) {
         return root.getWorkspaceId(root.group, index);

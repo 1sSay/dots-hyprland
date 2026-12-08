@@ -11,6 +11,7 @@ import qs.modules.common.models
 import qs.modules.common.widgets
 import qs.modules.waffle.looks
 import "window-layout.js" as WindowLayout
+import "../../common/functions/WorkspaceSlots.js" as WorkspaceSlots
 
 Rectangle {
     id: root
@@ -254,7 +255,7 @@ Rectangle {
                 spacing: 4
 
                 function reposition() {
-                    positionViewAtIndex(HyprlandData.activeWorkspace.id - 1, ListView.Contain);
+                    positionViewAtIndex(WorkspaceSlots.slotForId(HyprlandData.activeWorkspace.id) - 1, ListView.Contain);
                 }
 
                 Connections {
@@ -266,14 +267,14 @@ Rectangle {
                 model: IndexModel {
                     id: workspaceIndexModel
                     count: {
-                        const maxWorkspaceId = Math.max.apply(null, HyprlandData.workspaces.map(ws => ws.id));
-                        return Math.max(maxWorkspaceId, 1) + 1;
+                        const ids = HyprlandData.workspaces.map(ws => ws.id).filter(id => id !== WorkspaceSlots.widgetWorkspaceId);
+                        return WorkspaceSlots.slotForId(Math.max(1, ...ids)) + 1;
                     }
                 }
                 delegate: TaskViewWorkspace {
                     id: workspaceItem
                     required property int index
-                    workspace: index + 1
+                    workspace: WorkspaceSlots.idForSlot(index + 1)
                     newWorkspace: index == workspaceIndexModel.count - 1
 
                     droppable: root.hoveredWorkspace === workspaceItem

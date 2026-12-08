@@ -15,7 +15,9 @@ import Quickshell.Services.Mpris
 Item { // Player instance
     id: root
     required property MprisPlayer player
-    property var artUrl: player?.trackArtUrl
+    property string artUrl: player?.trackArtUrl ?? ""
+    readonly property real progress: (player?.length ?? 0) > 0
+        ? Math.max(0, Math.min(1, (player?.position ?? 0) / player.length)) : 0
     property string artDownloadLocation: Directories.coverArt
     property string artFileName: Qt.md5(artUrl)
     property string artFilePath: `${artDownloadLocation}/${artFileName}`
@@ -55,13 +57,13 @@ Item { // Player instance
         interval: Config.options.resources.updateInterval
         repeat: true
         onTriggered: {
-            root.player.positionChanged()
+            root.player?.positionChanged()
         }
     }
 
     onArtFilePathChanged: {
+        root.downloaded = false
         if (root.artUrl.length == 0) {
-            root.artDominantColor = Appearance.m3colors.m3secondaryContainer
             return;
         }
 
@@ -69,7 +71,6 @@ Item { // Player instance
         coverArtDownloader.targetFile = root.artUrl 
         coverArtDownloader.artFilePath = root.artFilePath
         // Download
-        root.downloaded = false
         coverArtDownloader.running = true
     }
 
@@ -77,9 +78,10 @@ Item { // Player instance
         id: coverArtDownloader
         property string targetFile: root.artUrl
         property string artFilePath: root.artFilePath
-        command: [ "bash", "-c", `[ -f ${artFilePath} ] || curl -4 -sSL '${targetFile}' -o '${artFilePath}'` ]
+        command: ["/bin/sh", "-c", 'test -f "$1" || exec curl -4 -fsSL -o "$1" -- "$2"',
+                  "cover-art", artFilePath, targetFile]
         onExited: (exitCode, exitStatus) => {
-            root.downloaded = true
+            root.downloaded = exitCode === 0 && targetFile === root.artUrl
         }
     }
 
@@ -137,7 +139,7 @@ Item { // Player instance
         WaveVisualizer {
             id: visualizerCanvas
             anchors.fill: parent
-            live: root.player?.isPlaying
+            live: root.player?.isPlaying ?? false
             points: root.visualizerPoints
             maxVisualizerValue: root.maxVisualizerValue
             smoothing: root.visualizerSmoothing
@@ -163,6 +165,14 @@ Item { // Player instance
                         height: artBackground.height
                         radius: artBackground.radius
                     }
+                }
+
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    visible: root.displayedArtFilePath.length === 0
+                    text: "music_note"
+                    iconSize: 34
+                    color: blendedColors.colSubtext
                 }
 
                 StyledImage { // Art image
@@ -201,7 +211,7 @@ Item { // Player instance
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: blendedColors.colSubtext
                     elide: Text.ElideRight
-                    text: root.player?.trackArtist
+                    text: root.player?.trackArtist ?? ""
                     animateChange: true
                     animationDistanceX: 6
                     animationDistanceY: 0
@@ -246,9 +256,9 @@ Item { // Player instance
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
                                     handleColor: blendedColors.colPrimary
-                                    value: root.player?.position / root.player?.length
+                                    value: root.progress
                                     onMoved: {
-                                        root.player.position = value * root.player.length;
+                                        if (root.player) root.player.position = value * root.player.length;
                                     }
                                 }
                             }
@@ -262,10 +272,10 @@ Item { // Player instance
                                 }
                                 active: !(root.player?.canSeek ?? false)
                                 sourceComponent: StyledProgressBar { 
-                                    wavy: root.player?.isPlaying
+                                    wavy: root.player?.isPlaying ?? false
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
-                                    value: root.player?.position / root.player?.length
+                                    value: root.progress
                                 }
                             }
 

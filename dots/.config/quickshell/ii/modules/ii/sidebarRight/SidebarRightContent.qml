@@ -28,23 +28,34 @@ Item {
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
     property bool editMode: false
+    property bool dialogsOnly: false
+    property Item dialogParent: root
+    property var runOnDesktop: null
+    readonly property bool dialogOpen: outputDialog.active || inputDialog.active
+                                      || bluetoothDialog.active || nightLightDialog.active || wifiDialog.active
+
+    function closeDialogs() {
+        showWifiDialog = false;
+        showBluetoothDialog = false;
+        showAudioOutputDialog = false;
+        showAudioInputDialog = false;
+        showNightLightDialog = false;
+    }
+
+    onVisibleChanged: if (!visible) closeDialogs()
 
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
-            if (!GlobalStates.sidebarRightOpen) {
-                root.showWifiDialog = false;
-                root.showBluetoothDialog = false;
-                root.showAudioOutputDialog = false;
-                root.showAudioInputDialog = false;
-            }
+            if (!root.dialogsOnly && !GlobalStates.sidebarRightOpen) root.closeDialogs();
         }
     }
 
-    implicitHeight: sidebarRightBackground.implicitHeight
+    implicitHeight: dialogsOnly ? 0 : sidebarRightBackground.implicitHeight
     implicitWidth: sidebarRightBackground.implicitWidth
 
     StyledRectangularShadow {
+        visible: !root.dialogsOnly
         target: sidebarRightBackground
     }
     Rectangle {
@@ -53,6 +64,7 @@ Item {
         anchors.fill: parent
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
+        visible: !root.dialogsOnly
         color: Appearance.colors.colLayer0
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
@@ -77,7 +89,7 @@ Item {
                 visible: active
                 active: {
                     const configQuickSliders = Config.options.sidebar.quickSliders
-                    if (!configQuickSliders.enable) return false
+                    if (root.dialogsOnly || !configQuickSliders.enable) return false
                     if (!configQuickSliders.showMic && !configQuickSliders.showVolume && !configQuickSliders.showBrightness) return false;
                     return true;
                 }
@@ -96,39 +108,53 @@ Item {
                 }
             }
 
-            CenterWidgetGroup {
+            Loader {
+                active: !root.dialogsOnly
+                visible: active
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: true
                 Layout.fillWidth: true
+                sourceComponent: CenterWidgetGroup {}
             }
 
-            BottomWidgetGroup {
+            Loader {
+                active: !root.dialogsOnly
+                visible: active
                 Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: false
                 Layout.fillWidth: true
-                Layout.preferredHeight: implicitHeight
+                Layout.preferredHeight: item?.implicitHeight ?? 0
+                sourceComponent: BottomWidgetGroup {}
             }
+
         }
     }
 
     ToggleDialog {
+        id: outputDialog
         shownPropertyString: "showAudioOutputDialog"
-        dialog: VolumeDialog {
+        sourceComponent: VolumeDialog {
             isSink: true
+            showBothDevices: root.dialogsOnly
+            runOnDesktop: root.runOnDesktop
         }
     }
 
     ToggleDialog {
+        id: inputDialog
         shownPropertyString: "showAudioInputDialog"
-        dialog: VolumeDialog {
+        sourceComponent: VolumeDialog {
             isSink: false
+            showBothDevices: root.dialogsOnly
+            runOnDesktop: root.runOnDesktop
         }
     }
 
     ToggleDialog {
+        id: bluetoothDialog
         shownPropertyString: "showBluetoothDialog"
-        dialog: BluetoothDialog {}
+        sourceComponent: BluetoothDialog {}
         onShownChanged: {
+            if (!Bluetooth.defaultAdapter) return;
             if (!shown) {
                 Bluetooth.defaultAdapter.discovering = false;
             } else {
@@ -139,13 +165,15 @@ Item {
     }
 
     ToggleDialog {
+        id: nightLightDialog
         shownPropertyString: "showNightLightDialog"
-        dialog: NightLightDialog {}
+        sourceComponent: NightLightDialog {}
     }
 
     ToggleDialog {
+        id: wifiDialog
         shownPropertyString: "showWifiDialog"
-        dialog: WifiDialog {}
+        sourceComponent: WifiDialog {}
         onShownChanged: {
             if (!shown) return;
             Network.enableWifi();
@@ -153,31 +181,12 @@ Item {
         }
     }
 
-    component ToggleDialog: Loader {
-        id: toggleDialogLoader
+    component ToggleDialog: WindowDialogLoader {
         required property string shownPropertyString
-        property alias dialog: toggleDialogLoader.sourceComponent
-        readonly property bool shown: root[shownPropertyString]
-        anchors.fill: parent
-
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
-        active: shown
-        onActiveChanged: {
-            if (active) {
-                item.show = true;
-                item.forceActiveFocus();
-            }
-        }
-        Connections {
-            target: toggleDialogLoader.item
-            function onDismiss() {
-                toggleDialogLoader.item.show = false
-                root[toggleDialogLoader.shownPropertyString] = false;
-            }
-            function onVisibleChanged() {
-                if (!toggleDialogLoader.item.visible && !root[toggleDialogLoader.shownPropertyString]) toggleDialogLoader.active = false;
-            }
-        }
+        shown: root[shownPropertyString]
+        parent: root.dialogParent
+        z: 10
+        onDismissed: root[shownPropertyString] = false
     }
 
     component LoaderedQuickPanelImplementation: Loader {
@@ -186,7 +195,7 @@ Item {
         Layout.alignment: item?.Layout.alignment ?? Qt.AlignHCenter
         Layout.fillWidth: item?.Layout.fillWidth ?? false
         visible: active
-        active: Config.options.sidebar.quickToggles.style === styleName
+        active: !root.dialogsOnly && Config.options.sidebar.quickToggles.style === styleName
         Connections {
             target: quickPanelImplLoader.item
             function onOpenAudioOutputDialog() {
@@ -280,7 +289,9 @@ Item {
                 buttonIcon: "settings"
                 onClicked: {
                     GlobalStates.sidebarRightOpen = false;
-                    Quickshell.execDetached(["qs", "-p", root.settingsQmlPath]);
+                    const openSettings = () => Quickshell.execDetached(["qs", "-p", root.settingsQmlPath]);
+                    if (root.runOnDesktop) root.runOnDesktop(openSettings);
+                    else openSettings();
                 }
                 StyledToolTip {
                     text: Translation.tr("Settings")
@@ -290,7 +301,8 @@ Item {
                 toggled: false
                 buttonIcon: "power_settings_new"
                 onClicked: {
-                    GlobalStates.sessionOpen = true;
+                    if (root.runOnDesktop) root.runOnDesktop(() => GlobalStates.sessionOpen = true);
+                    else GlobalStates.sessionOpen = true;
                 }
                 StyledToolTip {
                     text: Translation.tr("Session")

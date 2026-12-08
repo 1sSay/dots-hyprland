@@ -25,6 +25,7 @@ AbstractOverlayWidget {
     property bool fancyBorders: true
     property bool showCenterButton: false
     property bool showClickabilityButton: true
+    property bool embedded: false
 
     // Defaults n stuff
     required property var modelData
@@ -35,7 +36,7 @@ AbstractOverlayWidget {
     property real radius: Appearance.rounding.windowRounding
     property real minimumWidth: contentItem.implicitWidth
     property real minimumHeight: contentItem.implicitHeight
-    property real resizeMargin: 8
+    property real resizeMargin: embedded ? 0 : 8
     property real padding: 6
     property real contentRadius: radius - padding
 
@@ -51,12 +52,13 @@ AbstractOverlayWidget {
     property bool resizing: false
     property int resizeXDirection: getXResizeDirection(mouseX)
     property int resizeYDirection: getYResizeDirection(mouseY)
-    draggable: GlobalStates.overlayOpen
+    draggable: !embedded && GlobalStates.overlayOpen
     drag.target: undefined
     animateXPos: !dragHandler.active
     animateYPos: !dragHandler.active
     z: dragHandler.active ? 2 : 1
     cursorShape: {
+        if (root.embedded) return Qt.ArrowCursor;
         if (dragHandler.active) return root.resizing ? cursorShape : Qt.ArrowCursor;
         if (resizeMargin < mouseX && mouseX < width - resizeMargin &&
             resizeMargin < mouseY && mouseY < height - resizeMargin) {
@@ -74,8 +76,8 @@ AbstractOverlayWidget {
     }
 
     // Positioning & sizing
-    x: Math.round(persistentStateEntry.x) // Round or it'll be blurry
-    y: Math.round(persistentStateEntry.y) // Round or it'll be blurry
+    x: embedded ? 0 : Math.round(persistentStateEntry.x)
+    y: embedded ? 0 : Math.round(persistentStateEntry.y)
     pinned: persistentStateEntry.pinned
     clickthrough: persistentStateEntry.clickthrough
     drag {
@@ -84,7 +86,7 @@ AbstractOverlayWidget {
         maximumX: root.parent?.width - root.width
         maximumY: root.parent?.height - root.height
     }
-    opacity: (GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity
+    opacity: (embedded || GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity
 
     // Guarded states & registration funcs
     property bool open: Persistent.states.overlay.open
@@ -93,9 +95,11 @@ AbstractOverlayWidget {
     onActuallyPinnedChanged: reportPinnedState();
     onActuallyClickableChanged: reportClickableState();
     function reportPinnedState() {
+        if (embedded) return;
         OverlayContext.pin(identifier, actuallyPinned);
     }
     function reportClickableState() {
+        if (embedded) return;
         OverlayContext.registerClickableWidget(contentItem, actuallyClickable);
     }
 
@@ -108,7 +112,7 @@ AbstractOverlayWidget {
     Connections {
         target: OverlayContext
         function onRequestCenter(identifier) {
-            if (identifier === root.identifier) {
+            if (!root.embedded && identifier === root.identifier) {
                 root.center()
             }
         }
@@ -118,7 +122,7 @@ AbstractOverlayWidget {
     onPressed: (event) => {
         // We're only interested in handling resize here
         // Early returns
-        if (!root.resizable) return;
+        if (root.embedded || !root.resizable) return;
         if (root.resizeMargin < event.x && event.x < root.width - root.resizeMargin &&
             root.resizeMargin < event.y && event.y < root.height - root.resizeMargin) {
             return;
@@ -148,6 +152,7 @@ AbstractOverlayWidget {
     }
     DragHandler {
         id: dragHandler
+        enabled: !root.embedded
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         target: (root.draggable && !root.resizing) ? root : null
         onActiveChanged: { // Handle drag release
@@ -189,7 +194,7 @@ AbstractOverlayWidget {
         root.savePosition(targetX, targetY)
     }
 
-    visible: GlobalStates.overlayOpen || actuallyPinned
+    visible: embedded || GlobalStates.overlayOpen || actuallyPinned
     implicitWidth: contentColumn.implicitWidth + resizeMargin * 2
     implicitHeight: contentColumn.implicitHeight + resizeMargin * 2
 
@@ -199,12 +204,12 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (!root.embedded && root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
         radius: root.radius
         border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
-        border.width: 1
+        border.width: root.embedded ? 0 : 1
 
-        layer.enabled: GlobalStates.overlayOpen
+        layer.enabled: !root.embedded && GlobalStates.overlayOpen
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: border.width
@@ -222,6 +227,7 @@ AbstractOverlayWidget {
             // Title bar
             Rectangle {
                 id: titleBar
+                visible: !root.embedded
                 opacity: GlobalStates.overlayOpen ? 1 : 0
                 Layout.fillWidth: true
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
@@ -295,11 +301,11 @@ AbstractOverlayWidget {
                 id: contentContainer
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.margins: root.fancyBorders ? root.padding : 0
+                Layout.margins: !root.embedded && root.fancyBorders ? root.padding : 0
                 Layout.topMargin: -border.border.width // Border of a rectangle is drawn inside its bounds, so we do this to make the gap not too big
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                implicitWidth: Math.max(root.persistentStateEntry.width, root.minimumWidth)
-                implicitHeight: Math.max(root.persistentStateEntry.height, root.minimumHeight)
+                implicitWidth: root.embedded ? 0 : Math.max(root.persistentStateEntry.width, root.minimumWidth)
+                implicitHeight: root.embedded ? 0 : Math.max(root.persistentStateEntry.height, root.minimumHeight)
                 children: [root.contentItem]
             }
         }

@@ -38,6 +38,28 @@ Singleton {
     property list<real> memoryUsageHistory: []
     property list<real> swapUsageHistory: []
 
+    property list<real> cpuTemperatureHistory: []
+    property list<real> gpuTemperatureHistory: []
+    property list<real> fan1History: []
+    property list<real> fan2History: []
+
+    function hardwareHistory(history, reading, reference) {
+        if (reading === null) return [];
+        const normalized = Math.max(0, Math.min(1, reading / reference));
+        return [...history, normalized].slice(-historyLength);
+    }
+
+    function updateHardware(readings) {
+        cpuTemperature = readings?.cpu ?? null;
+        gpuTemperature = readings?.gpu ?? null;
+        fan1Rpm = readings?.fan_rpms?.[0] ?? null;
+        fan2Rpm = readings?.fan_rpms?.[1] ?? null;
+        cpuTemperatureHistory = hardwareHistory(cpuTemperatureHistory, cpuTemperature, 100);
+        gpuTemperatureHistory = hardwareHistory(gpuTemperatureHistory, gpuTemperature, 100);
+        fan1History = hardwareHistory(fan1History, fan1Rpm, fan1ReferenceRpm);
+        fan2History = hardwareHistory(fan2History, fan2Rpm, fan2ReferenceRpm);
+    }
+
     function kbToGbString(kb) {
         return (kb / (1024 * 1024)).toFixed(1) + " GB";
     }
@@ -116,25 +138,15 @@ Singleton {
             onStreamFinished: {
                 try {
                     const temperatures = JSON.parse(text)
-                    root.cpuTemperature = temperatures.cpu ?? null
-                    root.gpuTemperature = temperatures.gpu ?? null
-                    root.fan1Rpm = temperatures.fan_rpms?.[0] ?? null
-                    root.fan2Rpm = temperatures.fan_rpms?.[1] ?? null
+                    root.updateHardware(temperatures);
                 } catch (error) {
-                    root.cpuTemperature = null
-                    root.gpuTemperature = null
-                    root.fan1Rpm = null
-                    root.fan2Rpm = null
+                    root.updateHardware(null);
                 }
             }
         }
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0 || exitStatus !== 0) {
-                root.cpuTemperature = null
-                root.gpuTemperature = null
-                root.fan1Rpm = null
-                root.fan2Rpm = null
-            }
+            if (exitCode !== 0 || exitStatus !== 0)
+                root.updateHardware(null);
         }
     }
 

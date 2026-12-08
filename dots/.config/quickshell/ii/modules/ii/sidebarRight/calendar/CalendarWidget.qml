@@ -9,6 +9,7 @@ Item {
     // Layout.topMargin: 10
     anchors.topMargin: 10
     property int monthShift: 0
+    property int daySize: 38
     property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift)
     property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
     width: calendarColumn.width
@@ -92,6 +93,8 @@ Item {
             Repeater {
                 model: CalendarLayout.weekDays
                 delegate: CalendarDayButton {
+                    implicitWidth: daySize
+                    implicitHeight: daySize
                     day: Translation.tr(modelData.day)
                     isToday: modelData.today
                     bold: true
@@ -112,6 +115,8 @@ Item {
                 Repeater {
                     model: Array(7).fill(modelData)
                     delegate: CalendarDayButton {
+                        implicitWidth: daySize
+                        implicitHeight: daySize
                         day: calendarLayout[modelData][index].day
                         isToday: calendarLayout[modelData][index].today
                     }

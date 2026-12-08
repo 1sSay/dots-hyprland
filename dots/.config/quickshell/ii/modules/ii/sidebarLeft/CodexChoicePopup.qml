@@ -17,6 +17,16 @@ Popup {
     padding: 12
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
+        NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 160; easing.type: Easing.OutCubic }
+    }
+    exit: Transition {
+        NumberAnimation { property: "opacity"; to: 0; duration: 120; easing.type: Easing.InCubic }
+        NumberAnimation { property: "scale"; to: 0.96; duration: 120; easing.type: Easing.InCubic }
+    }
+    transformOrigin: Item.BottomLeft
+
     background: Rectangle {
         radius: Appearance.rounding.normal
         color: Appearance.colors.colLayer2Base

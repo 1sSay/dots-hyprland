@@ -12,6 +12,7 @@ import Quickshell.Services.UPower
 Rectangle {
     id: root
 
+    property bool compact: false
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
@@ -38,7 +39,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showBrightness
+            active: Config.options.sidebar.quickSliders.showBrightness && !!root.brightnessMonitor
             sourceComponent: QuickSlider {
                 materialSymbol: "light_mode"
                 secondaryMaterialSymbol: "wb_twilight"
@@ -69,7 +70,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showVolume
+            active: Config.options.sidebar.quickSliders.showVolume && !!Audio.sink?.audio
             sourceComponent: QuickSlider {
                 materialSymbol: "volume_up"
                 value: Audio.sink.audio.volume
@@ -85,7 +86,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showMic
+            active: Config.options.sidebar.quickSliders.showMic && !!Audio.source?.audio
             sourceComponent: QuickSlider {
                 materialSymbol: "mic"
                 value: Audio.source.audio.volume
@@ -100,7 +101,7 @@ Rectangle {
         id: quickSlider
         required property string materialSymbol
         property string secondaryMaterialSymbol
-        configuration: StyledSlider.Configuration.M
+        configuration: root.compact ? StyledSlider.Configuration.S : StyledSlider.Configuration.M
         stopIndicatorValues: []
         dividerValues: secondaryMaterialSymbol.length > 0 ? [secondaryIcon.iconLocation] : []
         
@@ -112,7 +113,7 @@ Rectangle {
                 right: nearFull ? quickSlider.handle.right : quickSlider.right
                 rightMargin: nearFull ? 14 : 8
             }
-            iconSize: 20
+            iconSize: root.compact ? 16 : 20
             color: nearFull ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
             text: quickSlider.materialSymbol
 
@@ -134,7 +135,7 @@ Rectangle {
                 right: nearIcon ? quickSlider.handle.right : quickSlider.right
                 rightMargin: nearIcon ? 14 : (1 - iconLocation) * quickSlider.effectiveDraggingWidth + quickSlider.rightPadding + 8
             }
-            iconSize: 20
+            iconSize: root.compact ? 16 : 20
             color: quickSlider.value >= iconLocation - 0.1 ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
             text: secondaryMaterialSymbol
 
