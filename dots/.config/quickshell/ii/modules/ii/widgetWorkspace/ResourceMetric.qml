@@ -25,7 +25,7 @@ Rectangle {
     Layout.fillWidth: true
     Layout.fillHeight: true
     Layout.minimumHeight: 60
-    radius: 13
+    radius: Appearance.rounding.small
     color: ColorUtils.mix(Appearance.colors.colErrorContainer, Appearance.colors.colLayer1, intensity * 0.30)
 
     ColumnLayout {
@@ -46,20 +46,20 @@ Rectangle {
                 Layout.fillWidth: true
                 text: metric.label
                 color: Appearance.colors.colOnLayer1
-                font.pixelSize: 12
+                font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
             StyledText {
                 text: metric.reading === null ? "—" : Math.round(metric.displayedReading)
                 color: metric.indicatorColor
-                font.pixelSize: 19
+                font.pixelSize: Appearance.font.pixelSize.larger
                 font.weight: Font.DemiBold
             }
             StyledText {
                 visible: metric.reading !== null
                 text: metric.unit
-                font.pixelSize: 10
+                font.pixelSize: Appearance.font.pixelSize.smallest
                 color: Appearance.colors.colSubtext
             }
         }
@@ -97,7 +97,7 @@ Rectangle {
             visible: text.length > 0
             text: metric.reading === null ? "Sensor unavailable" : metric.detail
             color: Appearance.colors.colSubtext
-            font.pixelSize: 11
+            font.pixelSize: Appearance.font.pixelSize.smaller
             elide: Text.ElideRight
         }
     }

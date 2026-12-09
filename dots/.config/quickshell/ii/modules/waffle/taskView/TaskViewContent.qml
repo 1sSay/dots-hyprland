@@ -255,7 +255,9 @@ Rectangle {
                 spacing: 4
 
                 function reposition() {
-                    positionViewAtIndex(WorkspaceSlots.slotForId(HyprlandData.activeWorkspace.id) - 1, ListView.Contain);
+                    const id = HyprlandData.activeWorkspace?.id;
+                    if (WorkspaceSlots.isDesktop(id))
+                        positionViewAtIndex(id - WorkspaceSlots.firstDesktopId, ListView.Contain);
                 }
 
                 Connections {
@@ -265,17 +267,12 @@ Rectangle {
                     }
                 }
                 model: IndexModel {
-                    id: workspaceIndexModel
-                    count: {
-                        const ids = HyprlandData.workspaces.map(ws => ws.id).filter(id => id !== WorkspaceSlots.widgetWorkspaceId);
-                        return WorkspaceSlots.slotForId(Math.max(1, ...ids)) + 1;
-                    }
+                    count: WorkspaceSlots.lastDesktopId - WorkspaceSlots.firstDesktopId + 1
                 }
                 delegate: TaskViewWorkspace {
                     id: workspaceItem
                     required property int index
-                    workspace: WorkspaceSlots.idForSlot(index + 1)
-                    newWorkspace: index == workspaceIndexModel.count - 1
+                    workspace: index + WorkspaceSlots.firstDesktopId
 
                     droppable: root.hoveredWorkspace === workspaceItem
                     DropArea {

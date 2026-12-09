@@ -10,6 +10,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import "../../common/functions/WorkspaceSlots.js" as WorkspaceSlots
 
 ButtonMouseArea {
     id: root
@@ -54,7 +55,9 @@ ButtonMouseArea {
     }
 
     function switchWorkspaceToHovered() {
-        Hyprland.dispatch(`hl.dsp.focus({workspace = ${wsModel.getWorkspaceIdAt(hoverIndex)}})`);
+        const desktop = wsModel.getWorkspaceIdAt(hoverIndex);
+        if (WorkspaceSlots.isDesktop(desktop))
+            Hyprland.dispatch(`hl.dsp.focus({ workspace = ${desktop} })`);
     }
 
     function toggleSpecial() {
@@ -70,10 +73,12 @@ ButtonMouseArea {
             toggleSpecial()
     }
     onWheel: event => {
-        if (event.angleDelta.y < 0)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "r+1"})`);
-        else if (event.angleDelta.y > 0)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "r-1"})`);
+        if (!root.monitor || event.angleDelta.y === 0)
+            return;
+
+        const offset = event.angleDelta.y < 0 ? 1 : -1;
+        Quickshell.execDetached(["hyprctl", "eval",
+            `require("custom.workspace_navigation").step_on_monitor(${offset}, ${JSON.stringify(root.monitor.name)})`]);
     }
 
     // Indications

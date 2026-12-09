@@ -1,5 +1,11 @@
 -- Personal workspace placement. Monitor names take priority over connection order.
 local preferred = { "eDP-1", "HDMI-A-1" }
+local first_desktop, last_desktop = 1, 10
+
+local function is_desktop(id)
+    return type(id) == "number" and id % 1 == 0 and id >= first_desktop and id <= last_desktop
+end
+
 local state_dir = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
 local state_path = state_dir .. "/hyprland-workspace-layout"
 local state_file = io.open(state_path, "r")
@@ -49,7 +55,7 @@ local function apply(toggle)
     local second = monitors[2] and monitors[2].name or first
     if inverted then first, second = second, first end
     local targets = {}
-    for id = 1, 10 do
+    for id = first_desktop, last_desktop do
         local target = (id >= 4 and id <= 6) and second or first
         targets[id] = target
         -- Replaces the previous rule for this workspace; hotplug adds no duplicates.
@@ -94,4 +100,9 @@ hl.on("config.unload", function()
 end)
 schedule()
 
-return { toggle = function() apply(true) end }
+return {
+    first_desktop = first_desktop,
+    last_desktop = last_desktop,
+    is_desktop = is_desktop,
+    toggle = function() apply(true) end,
+}

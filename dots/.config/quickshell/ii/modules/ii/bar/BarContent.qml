@@ -7,14 +7,16 @@ import Quickshell.Hyprland
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import "../../common/functions/WorkspaceSlots.js" as WorkspaceSlots
 
 Item {
     id: root
 
     readonly property ShellScreen screen: root.QsWindow.window?.screen ?? null
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
-    readonly property bool widgetWorkspace: monitor?.activeWorkspace?.id === 11
-    readonly property bool compact: (screen?.width ?? 0) <= Appearance.sizes.barHellaShortenScreenWidthThreshold
+    readonly property bool widgetWorkspace: monitor?.activeWorkspace?.id === WorkspaceSlots.widgetWorkspaceId
+    readonly property bool compact: width < 960
+    readonly property real edgeMargin: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut + 10 : 10
 
     Loader {
         active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow
@@ -38,98 +40,154 @@ Item {
     }
 
     ActiveWindow {
-        anchors {
-            left: parent.left
-            right: middleSection.left
-            top: parent.top
-            bottom: parent.bottom
-            leftMargin: Appearance.rounding.screenRounding + 8
-            rightMargin: 14
+        anchors.left: parent.left
+        anchors.leftMargin: root.edgeMargin
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, Math.min(implicitWidth, workspaceGroup.x - root.edgeMargin - 10))
+        height: implicitHeight
+        visible: width >= 46
+    }
+
+    BarGroup {
+        id: workspaceGroup
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: -Math.min(
+            Math.max(0, (root.width - width) / 2 - root.edgeMargin),
+            Math.max(0, (root.width + width) / 2 + status.width + 14 - controls.x))
+        anchors.verticalCenter: parent.verticalCenter
+
+        Workspaces {
+            Layout.fillHeight: true
+            workspaceButtonWidth: Math.max(17, Math.min(26, Math.floor(root.width / 22)))
+        }
+    }
+
+    Rectangle {
+        id: status
+        anchors.left: workspaceGroup.right
+        anchors.leftMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        width: statusRow.implicitWidth + 22
+        height: Math.max(30, statusRow.implicitHeight + 4)
+        radius: Appearance.rounding.small
+        color: Appearance.colors.colLayer1
+        border.width: 1
+        border.color: Appearance.colors.colLayer0Border
+
+        RowLayout {
+            id: statusRow
+            anchors.centerIn: parent
+            spacing: 9
+
+            ClockWidget {
+                showDate: (Config.options.bar.verbose || root.width >= 1100) && !root.compact
+            }
+
+            Rectangle {
+                visible: Battery.available
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 16
+                color: Appearance.colors.colOutlineVariant
+            }
+
+            RowLayout {
+                id: batteryStatus
+                visible: Battery.available
+                spacing: 6
+
+                readonly property bool low: Battery.percentage <= Config.options.battery.low / 100
+                readonly property color chargeColor: Battery.isCharging ? Appearance.m3colors.m3success
+                    : low ? Appearance.colors.colError : Appearance.colors.colPrimary
+
+                MaterialSymbol {
+                    text: Battery.isCharging ? "battery_charging_full" : "battery_full"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: batteryStatus.chargeColor
+                }
+
+                ColumnLayout {
+                    Layout.minimumWidth: root.compact ? 31 : 43
+                    spacing: 2
+
+                    StyledText {
+                        text: Math.round(Battery.percentage * 100) + "%"
+                        font.family: Appearance.font.family.numbers
+                        font.variableAxes: ({})
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer0
+                    }
+
+                    Rectangle {
+                        visible: !root.compact
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 3
+                        radius: height / 2
+                        color: Appearance.colors.colOutlineVariant
+
+                        Rectangle {
+                            width: parent.width * Math.max(0, Math.min(1, Battery.percentage))
+                            height: parent.height
+                            radius: parent.radius
+                            color: batteryStatus.chargeColor
+                        }
+                    }
+                }
+            }
         }
     }
 
     Row {
-        id: middleSection
-        anchors {
-            top: parent.top
-            bottom: parent.bottom
-            horizontalCenter: parent.horizontalCenter
-        }
-        spacing: 4
+        id: controls
+        anchors.right: parent.right
+        anchors.rightMargin: root.edgeMargin
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 7
 
-        Item { width: clockGroup.width }
+        KeyboardLayoutSwitch {}
 
-        BarGroup {
-            anchors.verticalCenter: parent.verticalCenter
-            Workspaces {
-                Layout.fillHeight: true
-            }
-        }
+        RippleButton {
+            id: widgetsButton
+            width: widgetLabel.implicitWidth + (widgetText.visible ? 19 : 12)
+            height: 30
+            buttonRadius: Appearance.rounding.small
+            colBackground: Appearance.colors.colLayer1
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            toggled: root.widgetWorkspace
+            enabled: root.monitor !== null
+            Accessible.name: root.widgetWorkspace ? "Close widgets" : "Open widgets"
 
-        BarGroup {
-            id: clockGroup
-            anchors.verticalCenter: parent.verticalCenter
+            readonly property color foreground: toggled
+                ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
 
-            ClockWidget {
-                showDate: Config.options.bar.verbose && !root.compact
-                Layout.alignment: Qt.AlignVCenter
-            }
+            onClicked: Quickshell.execDetached(["hyprctl", "eval",
+                'require("custom.widget_workspace").toggle(' + JSON.stringify(root.monitor.name) + ')'])
 
-            BatteryIndicator {
-                visible: Battery.available
-                Layout.alignment: Qt.AlignVCenter
-            }
-        }
-    }
+            RowLayout {
+                id: widgetLabel
+                anchors.centerIn: parent
+                spacing: 6
 
-    RippleButton {
-        id: centreButton
-        anchors {
-            right: parent.right
-            rightMargin: Appearance.rounding.screenRounding + 3
-            verticalCenter: parent.verticalCenter
-        }
+                MaterialSymbol {
+                    text: "dashboard"
+                    fill: widgetsButton.toggled ? 1 : 0
+                    iconSize: Appearance.font.pixelSize.large
+                    color: widgetsButton.toggled ? widgetsButton.foreground : Appearance.colors.colPrimary
+                }
 
-        implicitWidth: indicators.implicitWidth + 18
-        implicitHeight: indicators.implicitHeight + 9
-        buttonRadius: Appearance.rounding.full
-        colBackground: "transparent"
-        colBackgroundHover: Appearance.colors.colLayer1Hover
-        colBackgroundToggled: Appearance.colors.colSecondaryContainer
-        colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-        toggled: root.widgetWorkspace
-        readonly property color foreground: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
-
-        onClicked: {
-            if (root.monitor && root.monitor !== Hyprland.focusedMonitor)
-                Hyprland.dispatch('hl.dsp.focus({ monitor = ' + JSON.stringify(root.monitor.name) + ' })');
-            const workspace = root.widgetWorkspace ? "previous_per_monitor" : "11";
-            Hyprland.dispatch('hl.dsp.focus({ workspace = "' + workspace + '" })');
-        }
-
-        RowLayout {
-            id: indicators
-            anchors.centerIn: parent
-            spacing: 9
-
-            HyprlandXkbIndicator {
-                Layout.alignment: Qt.AlignVCenter
-                color: centreButton.foreground
+                StyledText {
+                    id: widgetText
+                    visible: !root.compact
+                    text: "Widgets"
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: Font.DemiBold
+                    color: widgetsButton.foreground
+                }
             }
 
-            MaterialSymbol {
-                text: !Network.wifiEnabled ? "signal_wifi_off"
-                    : Network.wifiStatus !== "connected" ? "wifi_find"
-                    : (Network.active?.strength ?? 0) > 83 ? "signal_wifi_4_bar"
-                    : (Network.active?.strength ?? 0) > 67 ? "network_wifi"
-                    : (Network.active?.strength ?? 0) > 50 ? "network_wifi_3_bar"
-                    : (Network.active?.strength ?? 0) > 33 ? "network_wifi_2_bar"
-                    : (Network.active?.strength ?? 0) > 17 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
-                iconSize: Appearance.font.pixelSize.larger
-                color: centreButton.foreground
-            }
+            StyledToolTip { text: root.widgetWorkspace ? "Close widgets" : "Widgets · Super+Tab" }
         }
-
-        StyledToolTip { text: root.widgetWorkspace ? "Close widgets" : "Widgets · Super+Tab" }
     }
 }

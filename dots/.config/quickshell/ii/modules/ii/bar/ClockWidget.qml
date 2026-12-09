@@ -1,49 +1,41 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
-import QtQuick
-import QtQuick.Layouts
 
-Item {
+RowLayout {
     id: root
-    property bool borderless: Config.options.bar.borderless
     property bool showDate: Config.options.bar.verbose
-    implicitWidth: rowLayout.implicitWidth
-    implicitHeight: Appearance.sizes.barHeight
 
-    RowLayout {
-        id: rowLayout
-        anchors.centerIn: parent
-        spacing: 4
+    spacing: 9
 
-        StyledText {
-            font.pixelSize: Appearance.font.pixelSize.large
-            color: Appearance.colors.colOnLayer1
-            text: DateTime.time
-        }
-
-        StyledText {
-            visible: root.showDate
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer1
-            text: "•"
-        }
-
-        StyledText {
-            visible: root.showDate
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer1
-            text: DateTime.longDate
-        }
+    MaterialSymbol {
+        text: "schedule"
+        iconSize: Appearance.font.pixelSize.large
+        color: Appearance.colors.colPrimary
     }
 
-    MouseArea {
-        id: mouseArea
-        anchors.fill: parent
-        hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    ColumnLayout {
+        Layout.minimumWidth: root.showDate ? 74 : 52
+        spacing: 0
 
-        ClockWidgetPopup {
-            hoverTarget: mouseArea
+        StyledText {
+            text: DateTime.time
+            font.family: Appearance.font.family.numbers
+            font.variableAxes: ({})
+            font.pixelSize: Appearance.font.pixelSize.small
+            font.weight: Font.DemiBold
+            color: Appearance.colors.colOnLayer0
+        }
+
+        StyledText {
+            visible: root.showDate
+            text: DateTime.longDate
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            color: Appearance.colors.colOnLayer1
         }
     }
 }

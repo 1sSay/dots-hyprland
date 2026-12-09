@@ -14,6 +14,16 @@ Singleton {
     property QtObject font
     property QtObject sizes
     property string syntaxHighlightingTheme
+    readonly property var theme: Config.options.appearance.themes?.[Config.options.appearance.theme] ?? ({})
+    readonly property real fontScale: {
+        const scale = typeof theme.fontScale === "number" ? theme.fontScale : Config.options.appearance.fontScale;
+        return Math.min(1.35, Math.max(0.75, scale));
+    }
+
+    function themedRadius(name: string, fallback: int): int {
+        const radius = theme.rounding?.[name];
+        return typeof radius === "number" ? Math.max(0, Math.round(radius)) : fallback;
+    }
 
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
     ColorQuantizer {
@@ -199,28 +209,28 @@ Singleton {
     }
 
     rounding: QtObject {
-        property int unsharpen: 2
-        property int unsharpenmore: 6
-        property int verysmall: 8
-        property int small: 12
-        property int normal: 17
-        property int large: 23
-        property int verylarge: 30
+        property int unsharpen: root.themedRadius("unsharpen", 2)
+        property int unsharpenmore: root.themedRadius("unsharpenmore", 6)
+        property int verysmall: root.themedRadius("verysmall", 8)
+        property int small: root.themedRadius("small", 12)
+        property int normal: root.themedRadius("normal", 17)
+        property int large: root.themedRadius("large", 23)
+        property int verylarge: root.themedRadius("verylarge", 30)
         property int full: 9999
-        property int screenRounding: large
-        property int windowRounding: 18
+        property int screenRounding: root.themedRadius("screenRounding", large)
+        property int windowRounding: root.themedRadius("windowRounding", 18)
     }
 
     font: QtObject {
         property QtObject family: QtObject {
-            property string main: Config.options.appearance.fonts.main
-            property string numbers: Config.options.appearance.fonts.numbers
-            property string title: Config.options.appearance.fonts.title
+            property string main: root.theme.fonts?.main || Config.options.appearance.fonts.main
+            property string numbers: root.theme.fonts?.numbers || Config.options.appearance.fonts.numbers
+            property string title: root.theme.fonts?.title || Config.options.appearance.fonts.title
             property string iconMaterial: "Material Symbols Rounded"
-            property string iconNerd: Config.options.appearance.fonts.iconNerd
-            property string monospace: Config.options.appearance.fonts.monospace
-            property string reading: Config.options.appearance.fonts.reading
-            property string expressive: Config.options.appearance.fonts.expressive
+            property string iconNerd: root.theme.fonts?.iconNerd || Config.options.appearance.fonts.iconNerd
+            property string monospace: root.theme.fonts?.monospace || Config.options.appearance.fonts.monospace
+            property string reading: root.theme.fonts?.reading || Config.options.appearance.fonts.reading
+            property string expressive: root.theme.fonts?.expressive || Config.options.appearance.fonts.expressive
         }
         property QtObject variableAxes: QtObject {
             property var main: ({
@@ -235,15 +245,15 @@ Singleton {
             })
         }
         property QtObject pixelSize: QtObject {
-            property int smallest: 10
-            property int smaller: 12
-            property int smallie: 13
-            property int small: 15
-            property int normal: 16
-            property int large: 17
-            property int larger: 19
-            property int huge: 22
-            property int hugeass: 23
+            property int smallest: Math.round(10 * root.fontScale)
+            property int smaller: Math.round(12 * root.fontScale)
+            property int smallie: Math.round(13 * root.fontScale)
+            property int small: Math.round(15 * root.fontScale)
+            property int normal: Math.round(16 * root.fontScale)
+            property int large: Math.round(17 * root.fontScale)
+            property int larger: Math.round(19 * root.fontScale)
+            property int huge: Math.round(22 * root.fontScale)
+            property int hugeass: Math.round(23 * root.fontScale)
             property int title: huge
         }
     }

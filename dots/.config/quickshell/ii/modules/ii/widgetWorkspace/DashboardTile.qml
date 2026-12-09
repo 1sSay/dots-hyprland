@@ -13,7 +13,7 @@ Rectangle {
     required property string symbol
     default property alias tileContent: content.data
 
-    radius: 19
+    radius: Appearance.rounding.windowRounding
     color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.07)
     border.color: Appearance.colors.colLayer0Border
     border.width: 1
@@ -31,7 +31,7 @@ Rectangle {
             Rectangle {
                 implicitWidth: 29
                 implicitHeight: 29
-                radius: 9
+                radius: Appearance.rounding.verysmall
                 color: Appearance.colors.colSecondaryContainer
 
                 MaterialSymbol {
@@ -46,7 +46,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.title
                 color: Appearance.colors.colOnLayer0
-                font.pixelSize: 15
+                font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }

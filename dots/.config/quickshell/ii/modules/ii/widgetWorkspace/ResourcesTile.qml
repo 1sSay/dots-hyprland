@@ -42,7 +42,7 @@ DashboardTile {
         StyledText {
             Layout.leftMargin: 4
             text: "Temperatures and cooling"
-            font.pixelSize: 12
+            font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.DemiBold
             color: Appearance.colors.colSubtext
         }

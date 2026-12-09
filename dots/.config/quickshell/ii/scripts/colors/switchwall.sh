@@ -12,6 +12,12 @@ SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
 
+# Serialize config reads and generated output across palette and wallpaper changes.
+if [[ "${END4_THEME_LOCK_HELD:-}" != "1" ]]; then
+    mkdir -p "$STATE_DIR" || exit 1
+    exec env END4_THEME_LOCK_HELD=1 flock --close "$STATE_DIR/theme.lock" "$BASH" "$0" "$@"
+fi
+
 handle_kde_material_you_colors() {
     # Check if Qt app theming is enabled in config
     if [ -f "$SHELL_CONFIG_FILE" ]; then
@@ -170,7 +176,7 @@ switch() {
 
     # Start Gemini auto-categorization if enabled
     aiStylingEnabled=$(jq -r '.background.widgets.clock.cookie.aiStyling' "$SHELL_CONFIG_FILE")
-    if [[ "$aiStylingEnabled" == "true" ]]; then
+    if [[ "$aiStylingEnabled" == "true" && -z "$theme_only" ]]; then
         categorize_wallpaper "$imgpath" &
     fi
 
@@ -186,6 +192,23 @@ switch() {
     if [[ "$color_flag" == "1" ]]; then
         matugen_args+=(color hex "$color")
         generate_colors_material_args=(--color "$color")
+    elif [[ -n "$theme_only" ]]; then
+        local image="$imgpath"
+        if is_video "$image"; then
+            image=$(jq -r '.background.thumbnailPath // ""' "$SHELL_CONFIG_FILE")
+        fi
+        if [[ -f "$image" ]]; then
+            matugen_args+=(image "$image")
+            generate_colors_material_args=(--path "$image")
+        else
+            local fallback_color
+            fallback_color=$(cat "$STATE_DIR/user/generated/color.txt" 2>/dev/null)
+            if [[ ! "$fallback_color" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
+                fallback_color="#cbc4cb"
+            fi
+            matugen_args+=(color hex "$fallback_color")
+            generate_colors_material_args=(--color "$fallback_color")
+        fi
     else
         if [[ -z "$imgpath" ]]; then
             echo 'Aborted'
@@ -259,6 +282,24 @@ switch() {
         fi
     fi
 
+    if [[ -z "$noswitch_flag" && -n "$imgpath" && "$theme_color" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
+        matugen_args=(--source-color-index 0 color hex "$theme_color")
+        generate_colors_material_args=(--color "$theme_color")
+    fi
+
+    if [[ "${generate_colors_material_args[0]}" == "--color" ]]; then
+        local wallpaper="$imgpath"
+        if [[ -z "$wallpaper" ]]; then
+            wallpaper=$(jq -r '.background.wallpaperPath // ""' "$SHELL_CONFIG_FILE")
+        fi
+        if is_video "$wallpaper"; then
+            wallpaper=$(jq -r '.background.thumbnailPath // ""' "$SHELL_CONFIG_FILE")
+        fi
+        if [[ -f "$wallpaper" ]]; then
+            matugen_args+=(--import-json-string "$(jq -cn --arg image "$wallpaper" '{image: $image}')")
+        fi
+    fi
+
     # Determine mode if not set
     if [[ -z "$mode_flag" ]]; then
         current_mode=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'")
@@ -282,16 +323,18 @@ switch() {
     generate_colors_material_args+=(--termscheme "$terminalscheme" --blend_bg_fg)
     generate_colors_material_args+=(--cache "$STATE_DIR/user/generated/color.txt")
 
-    pre_process "$mode_flag"
-
     # Check if app and shell theming is enabled in config
     if [ -f "$SHELL_CONFIG_FILE" ]; then
         enable_apps_shell=$(jq -r '.appearance.wallpaperTheming.enableAppsAndShell' "$SHELL_CONFIG_FILE")
         if [ "$enable_apps_shell" == "false" ]; then
+            if [[ -z "$theme_only" ]]; then
+                pre_process "$mode_flag"
+            fi
             echo "App and shell theming disabled, skipping matugen and color generation"
             return
         fi
     fi
+    pre_process "$mode_flag"
 
     # Set harmony and related properties
     if [ -f "$SHELL_CONFIG_FILE" ]; then
@@ -323,12 +366,14 @@ main() {
     color_flag=""
     color=""
     noswitch_flag=""
+    local theme_only=""
+    local theme_palette='{}'
 
     get_type_from_config() {
-        jq -r '.appearance.palette.type' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
+        jq -r '.appearance.palette.type // "auto"' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
     }
     get_accent_color_from_config() {
-        jq -r '.appearance.palette.accentColor' "$SHELL_CONFIG_FILE" 2>/dev/null || echo ""
+        jq -r '.appearance.palette.accentColor // ""' "$SHELL_CONFIG_FILE" 2>/dev/null || echo ""
     }
     set_accent_color() {
         local color="$1"
@@ -368,6 +413,12 @@ main() {
                 imgpath="$2"
                 shift 2
                 ;;
+            --theme-only)
+                theme_only="1"
+                noswitch_flag="1"
+                imgpath=$(jq -r '.background.wallpaperPath // ""' "$SHELL_CONFIG_FILE" 2>/dev/null)
+                shift
+                ;;
             --noswitch)
                 noswitch_flag="1"
                 imgpath=$(jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "")
@@ -382,8 +433,19 @@ main() {
         esac
     done
 
-    # If accentColor is set in config, use it
+    theme_palette=$(jq -c '.appearance | .themes[.theme // ""]?.palette // {}' "$SHELL_CONFIG_FILE" 2>/dev/null) || theme_palette='{}'
+    local theme_color
+    theme_color=$(jq -r '.accentColor // empty' <<< "$theme_palette")
+    local config_color
     config_color="$(get_accent_color_from_config)"
+    if [[ -z "$mode_flag" ]]; then
+        local configured_mode
+        configured_mode=$(jq -r '.mode // empty' <<< "$theme_palette")
+        configured_mode="${configured_mode:-$(jq -r '.appearance.palette.mode // empty' "$SHELL_CONFIG_FILE" 2>/dev/null)}"
+        if [[ "$configured_mode" == "light" || "$configured_mode" == "dark" ]]; then
+            mode_flag="$configured_mode"
+        fi
+    fi
     if [[ "$config_color" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
         color_flag="1"
         color="$config_color"
@@ -391,7 +453,8 @@ main() {
 
     # If type_flag is not set, get it from config
     if [[ -z "$type_flag" ]]; then
-        type_flag="$(get_type_from_config)"
+        type_flag=$(jq -r '.type // empty' <<< "$theme_palette")
+        type_flag="${type_flag:-$(get_type_from_config)}"
     fi
 
     # Validate type_flag (allow 'auto' as well)
@@ -418,6 +481,9 @@ main() {
         set_accent_color ""
         color_flag=""
         color=""
+    elif [[ "$theme_color" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
+        color_flag="1"
+        color="$theme_color"
     fi
 
     # If type_flag is 'auto', detect scheme type from image (after imgpath is set)
@@ -445,7 +511,7 @@ main() {
     fi
 
     # If mode_flag is dark or light, try to find a variant with that mode suffix
-    if [[ "$mode_flag" == "dark" || "$mode_flag" == "light" ]]; then
+    if [[ -z "$theme_only" && ( "$mode_flag" == "dark" || "$mode_flag" == "light" ) ]]; then
         # Get directory, filename without extension, and extension
         local imgdir="$(dirname "$imgpath")"
         local imgbase="$(basename "$imgpath")"
