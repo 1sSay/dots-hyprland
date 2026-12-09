@@ -29,7 +29,7 @@ DashboardTile {
             StyledText {
                 Layout.fillWidth: true
                 text: "Current · " + Notifications.list.length
-                font.pixelSize: 12
+                font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colSubtext
                 elide: Text.ElideRight
@@ -47,7 +47,7 @@ DashboardTile {
                 contentItem: StyledText {
                     id: archiveLabel
                     text: archiveButton.text
-                    font.pixelSize: 12
+                    font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -127,7 +127,7 @@ DashboardTile {
                         required property var modelData
                         width: Math.max(0, ListView.view.width - 6)
                         height: archiveText.implicitHeight + 18
-                        radius: 11
+                        radius: Appearance.rounding.small
                         color: Appearance.colors.colLayer1
 
                         ColumnLayout {
@@ -148,13 +148,13 @@ DashboardTile {
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: Appearance.colors.colPrimary
-                                    font.pixelSize: 11
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
                                     font.weight: Font.DemiBold
                                 }
                                 StyledText {
                                     text: Qt.formatDateTime(new Date(entry.modelData.time), "dd.MM.yy · hh:mm")
                                     color: Appearance.colors.colSubtext
-                                    font.pixelSize: 10
+                                    font.pixelSize: Appearance.font.pixelSize.smallest
                                 }
                             }
                             StyledText {
@@ -163,7 +163,7 @@ DashboardTile {
                                 text: entry.modelData.summary || ""
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
-                                font.pixelSize: 13
+                                font.pixelSize: Appearance.font.pixelSize.smallie
                                 font.weight: Font.DemiBold
                             }
                             StyledText {
@@ -173,7 +173,7 @@ DashboardTile {
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                                 color: Appearance.colors.colSubtext
-                                font.pixelSize: 12
+                                font.pixelSize: Appearance.font.pixelSize.smaller
                             }
                         }
                     }

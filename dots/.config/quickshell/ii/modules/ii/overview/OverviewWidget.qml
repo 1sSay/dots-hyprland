@@ -18,10 +18,10 @@ Item {
     required property var screen
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
     readonly property var toplevels: ToplevelManager.toplevels
-    // Clamp to avoid lock-screen temp workspace (2147483647 - N) leaking into UI
-    readonly property int effectiveActiveWorkspaceId: Math.max(1, Math.min(100, monitor?.activeWorkspace?.id ?? 1))
+    readonly property int activeWorkspaceId: monitor?.activeWorkspace?.id ?? WorkspaceSlots.firstDesktopId
+    readonly property bool desktopActive: WorkspaceSlots.isDesktop(activeWorkspaceId)
     readonly property int workspacesShown: Config.options.overview.rows * Config.options.overview.columns
-    readonly property int workspaceGroup: Math.floor((WorkspaceSlots.slotForId(effectiveActiveWorkspaceId) - 1) / workspacesShown)
+    readonly property int workspaceGroup: desktopActive ? Math.floor((activeWorkspaceId - 1) / workspacesShown) : 0
     property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
     property var windows: HyprlandData.windowList
     property var windowByAddress: HyprlandData.windowByAddress
@@ -57,12 +57,12 @@ Item {
     
     function getWsRow(ws) {
         // 1-indexed workspace, 0-indexed row
-        var normalRow = Math.floor((WorkspaceSlots.slotForId(ws) - 1) / Config.options.overview.columns) % Config.options.overview.rows;
+        var normalRow = Math.floor((ws - 1) / Config.options.overview.columns) % Config.options.overview.rows;
         return (Config.options.overview.orderBottomUp ? Config.options.overview.rows - normalRow - 1 : normalRow);
     }
     function getWsColumn(ws) {
         // 1-indexed workspace, 0-indexed column
-        var normalCol = (WorkspaceSlots.slotForId(ws) - 1) % Config.options.overview.columns;
+        var normalCol = (ws - 1) % Config.options.overview.columns;
         return (Config.options.overview.orderRightLeft ? Config.options.overview.columns - normalCol - 1 : normalCol);
     }
     function getWsInCell(ri, ci) {
@@ -104,7 +104,10 @@ Item {
                             id: workspace
                             required property int index
                             property int colIndex: index
-                            property int workspaceValue: WorkspaceSlots.idForSlot(root.workspaceGroup * root.workspacesShown + getWsInCell(row.index, colIndex))
+                            readonly property int workspaceValue: root.workspaceGroup * root.workspacesShown + getWsInCell(row.index, colIndex)
+                            readonly property bool desktopExists: WorkspaceSlots.isDesktop(workspaceValue)
+                            enabled: desktopExists
+                            opacity: desktopExists ? 1 : 0
                             property color defaultWorkspaceColor: Appearance.colors.colSurfaceContainerLow
                             property color hoveredWorkspaceColor: ColorUtils.mix(defaultWorkspaceColor, Appearance.colors.colLayer1Hover, 0.1)
                             property color hoveredBorderColor: Appearance.colors.colLayer2Hover
@@ -182,10 +185,9 @@ Item {
                             const address = `0x${toplevel.HyprlandToplevel?.address}`
                             var win = windowByAddress[address]
                             const id = win?.workspace?.id;
-                            const slot = WorkspaceSlots.slotForId(id);
-                            return id !== WorkspaceSlots.widgetWorkspaceId &&
-                                root.workspaceGroup * root.workspacesShown < slot &&
-                                slot <= (root.workspaceGroup + 1) * root.workspacesShown;
+                            return WorkspaceSlots.isDesktop(id) &&
+                                root.workspaceGroup * root.workspacesShown < id &&
+                                id <= (root.workspaceGroup + 1) * root.workspacesShown;
                         })
                     }
                 }
@@ -270,7 +272,7 @@ Item {
                             window.pressed = false
                             window.Drag.active = false
                             root.draggingFromWorkspace = -1
-                            if (targetWorkspace !== -1 && targetWorkspace !== windowData?.workspace.id) {
+                            if (WorkspaceSlots.isDesktop(targetWorkspace) && targetWorkspace !== windowData?.workspace.id) {
                                 Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${targetWorkspace}, follow = false, window = "address:${window.windowData?.address}" })`)
                                 updateWindowPosition.restart()
                             }
@@ -308,9 +310,9 @@ Item {
 
             Rectangle { // Focused workspace indicator
                 id: focusedWorkspaceIndicator
-                visible: root.effectiveActiveWorkspaceId !== WorkspaceSlots.widgetWorkspaceId
-                property int rowIndex: getWsRow(root.effectiveActiveWorkspaceId)
-                property int colIndex: getWsColumn(root.effectiveActiveWorkspaceId)
+                visible: root.desktopActive
+                property int rowIndex: getWsRow(root.activeWorkspaceId)
+                property int colIndex: getWsColumn(root.activeWorkspaceId)
                 x: (root.workspaceImplicitWidth + workspaceSpacing) * colIndex
                 y: (root.workspaceImplicitHeight + workspaceSpacing) * rowIndex
                 z: root.windowZ

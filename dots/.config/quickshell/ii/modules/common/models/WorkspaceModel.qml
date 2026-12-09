@@ -14,10 +14,11 @@ NestableObject {
     readonly property int activeWorkspace: monitor?.activeWorkspace?.id ?? 1
     readonly property bool currentWorkspaceNotFake: activeWindow?.activated ?? false // Active empty workspace = fake. At least, that's how I like to call it.
     readonly property int fakeWorkspace: currentWorkspaceNotFake ? -9999 : activeWorkspace
-    readonly property int shownCount: C.Config.options.bar.workspaces.shown
-    readonly property int activeSlot: WorkspaceSlots.slotForId(activeWorkspace)
-    readonly property int group: Math.floor((activeSlot - 1) / shownCount)
-    readonly property int activeIndex: activeWorkspace === WorkspaceSlots.widgetWorkspaceId ? -1 : (activeSlot - 1) % shownCount
+    readonly property int groupSize: Math.min(WorkspaceSlots.lastDesktopId, Math.max(1, C.Config.options.bar.workspaces.shown))
+    readonly property int group: WorkspaceSlots.isDesktop(activeWorkspace) ? Math.floor((activeWorkspace - 1) / groupSize) : 0
+    readonly property int groupStart: group * groupSize + WorkspaceSlots.firstDesktopId
+    readonly property int shownCount: Math.min(groupSize, WorkspaceSlots.lastDesktopId - groupStart + 1)
+    readonly property int activeIndex: WorkspaceSlots.isDesktop(activeWorkspace) ? activeWorkspace - groupStart : -1
     readonly property var specialWorkspace: liveMonitorData?.specialWorkspace
     readonly property string specialWorkspaceName: specialWorkspace?.name.replace("special:", "") ?? "special"
     readonly property bool specialWorkspaceActive: specialWorkspaceName !== ""
@@ -29,11 +30,8 @@ NestableObject {
         return biggestWindow;
     })
 
-    function getWorkspaceId(group, index) {
-        return WorkspaceSlots.idForSlot(group * root.shownCount + index + 1);
-    }
     function getWorkspaceIdAt(index) {
-        return root.getWorkspaceId(root.group, index);
+        return index >= 0 && index < root.shownCount ? root.groupStart + index : -1;
     }
 
     // Function to update workspaceOccupied
@@ -41,7 +39,7 @@ NestableObject {
         root.occupied = Array.from({
             length: root.shownCount
         }, (_, i) => {
-            const thisWorkspaceId = getWorkspaceId(root.group, i);
+            const thisWorkspaceId = getWorkspaceIdAt(i);
             return Hyprland.workspaces.values.some(ws => ws.id === thisWorkspaceId);
         });
     }
@@ -60,7 +58,6 @@ NestableObject {
             root.updateWorkspaceOccupied();
         }
     }
-    onGroupChanged: {
-        updateWorkspaceOccupied();
-    }
+    onGroupStartChanged: updateWorkspaceOccupied()
+    onShownCountChanged: updateWorkspaceOccupied()
 }

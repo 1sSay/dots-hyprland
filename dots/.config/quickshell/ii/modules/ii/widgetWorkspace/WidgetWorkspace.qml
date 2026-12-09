@@ -10,6 +10,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.sidebarLeft
+import "../../common/functions/WorkspaceSlots.js" as WorkspaceSlots
 
 Variants {
     model: Quickshell.screens
@@ -20,7 +21,7 @@ Variants {
         required property ShellScreen modelData
         screen: modelData
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
-        readonly property bool onWidgets: monitor?.activeWorkspace?.id === 11 && !GlobalStates.screenLocked
+        readonly property bool onWidgets: monitor?.activeWorkspace?.id === WorkspaceSlots.widgetWorkspaceId && !GlobalStates.screenLocked
         property bool activated: false
         property real reveal: onWidgets ? 1 : 0
         property var pendingAction: null
@@ -41,7 +42,8 @@ Variants {
 
         function leave(): void {
             if (onWidgets)
-                Hyprland.dispatch('hl.dsp.focus({ workspace = "previous_per_monitor" })');
+                Quickshell.execDetached(["hyprctl", "eval",
+                    `require("custom.widget_workspace").close(${JSON.stringify(monitor.name)})`]);
         }
 
         function runOnDesktop(action): void {

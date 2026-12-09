@@ -140,7 +140,7 @@ DashboardTile {
             Layout.fillHeight: true
             Layout.preferredWidth: 330
             color: Appearance.colors.colLayer1
-            radius: 13
+            radius: Appearance.rounding.small
 
             ColumnLayout {
                 anchors.fill: parent
@@ -149,7 +149,7 @@ DashboardTile {
 
                 StyledText {
                     text: "Brightness and sound"
-                    font.pixelSize: 12
+                    font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
                     color: Appearance.colors.colSubtext
                 }
@@ -219,7 +219,7 @@ DashboardTile {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredHeight: 48
-        radius: 13
+        radius: Appearance.rounding.small
         color: model.toggled ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer1
         Behavior on color { ColorAnimation { duration: 180 } }
 
@@ -253,7 +253,7 @@ DashboardTile {
                         StyledText {
                             Layout.fillWidth: true
                             text: setting.label
-                            font.pixelSize: 12
+                            font.pixelSize: Appearance.font.pixelSize.smaller
                             font.weight: Font.DemiBold
                             color: setting.model.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
                             elide: Text.ElideRight
@@ -263,7 +263,7 @@ DashboardTile {
                             text: setting.detail
                             color: setting.model.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colSubtext
                             opacity: setting.model.toggled ? 0.8 : 1
-                            font.pixelSize: 11
+                            font.pixelSize: Appearance.font.pixelSize.smaller
                             elide: Text.ElideRight
                         }
                     }

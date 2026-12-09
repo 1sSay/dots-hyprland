@@ -85,7 +85,7 @@ DashboardTile {
                         visible: !modelData || tile.progress < 1
                         text: tile.locale.standaloneMonthName(month.getMonth(), Locale.LongFormat) + " " + month.getFullYear()
                         font.capitalization: Font.Capitalize
-                        font.pixelSize: 19
+                        font.pixelSize: Appearance.font.pixelSize.larger
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
@@ -117,7 +117,7 @@ DashboardTile {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     color: Appearance.colors.colSubtext
-                    font.pixelSize: 11
+                    font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
                     text: tile.locale.dayName(index + 1, Locale.ShortFormat)
                 }
@@ -175,7 +175,7 @@ DashboardTile {
                                 day.weekend ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0,
                                 Appearance.colors.colSubtext, day.emphasis)
                             opacity: day.isToday ? 1 : 0.53 + 0.47 * day.emphasis
-                            font.pixelSize: 13
+                            font.pixelSize: Appearance.font.pixelSize.smallie
                             font.weight: day.isToday ? Font.DemiBold : Font.Normal
                         }
                     }
@@ -194,7 +194,7 @@ DashboardTile {
 
             contentItem: StyledText {
                 text: todayButton.text
-                font.pixelSize: 12
+                font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter

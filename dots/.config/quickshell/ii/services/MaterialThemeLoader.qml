@@ -14,13 +14,53 @@ import Quickshell.Hyprland
 Singleton {
     id: root
     property string filePath: Directories.generatedMaterialThemePath
+    readonly property string configuredPalette: {
+        const preset = Appearance.theme.palette;
+        const defaults = Config.options.appearance.palette;
+        if (!Config.ready || (!preset && defaults.mode === "auto"))
+            return "null";
+        return JSON.stringify({
+            accentColor: preset?.accentColor ?? defaults.accentColor,
+            type: preset?.type ?? defaults.type,
+            mode: preset?.mode ?? defaults.mode
+        });
+    }
+    property bool hadConfiguredPalette: false
+
+    onConfiguredPaletteChanged: {
+        const hasPalette = configuredPalette !== "null";
+        if (hasPalette || hadConfiguredPalette)
+            applyPresetDelay.restart();
+        hadConfiguredPalette = hasPalette;
+    }
+
+    Timer {
+        id: applyPresetDelay
+        interval: 250
+        onTriggered: {
+            if (applyPreset.running)
+                restart();
+            else
+                applyPreset.running = true;
+        }
+    }
+
+    Process {
+        id: applyPreset
+        command: [Directories.wallpaperSwitchScriptPath, "--theme-only"]
+    }
 
     function reapplyTheme() {
         themeFileView.reload()
     }
 
     function applyColors(fileContent) {
-        const json = JSON.parse(fileContent)
+        let json;
+        try {
+            json = JSON.parse(fileContent);
+        } catch (error) {
+            return;
+        }
         for (const key in json) {
             if (json.hasOwnProperty(key)) {
                 // Convert snake_case to CamelCase

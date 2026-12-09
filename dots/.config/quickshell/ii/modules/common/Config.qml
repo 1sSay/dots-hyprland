@@ -106,6 +106,9 @@ Singleton {
             }
 
             property JsonObject appearance: JsonObject {
+                property string theme: ""
+                property var themes: ({})
+                property real fontScale: 1.0
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 property JsonObject fonts: JsonObject {
@@ -135,6 +138,7 @@ Singleton {
                     }
                 }
                 property JsonObject palette: JsonObject {
+                    property string mode: "auto"
                     property string type: "auto" // Allowed: auto, scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot
                     property string accentColor: ""
                 }

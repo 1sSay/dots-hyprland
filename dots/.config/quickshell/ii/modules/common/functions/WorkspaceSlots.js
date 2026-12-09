@@ -1,11 +1,9 @@
 .pragma library
 
+var firstDesktopId = 1;
+var lastDesktopId = 10;
 var widgetWorkspaceId = 11;
 
-function slotForId(id) {
-    return id >= widgetWorkspaceId ? id - 1 : id;
-}
-
-function idForSlot(slot) {
-    return slot >= widgetWorkspaceId ? slot + 1 : slot;
+function isDesktop(id) {
+    return Number.isInteger(id) && id >= firstDesktopId && id <= lastDesktopId;
 }
